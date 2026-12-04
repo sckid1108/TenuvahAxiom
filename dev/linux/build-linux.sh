@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the portable Linux archive: dev/build/TenuvahAxiom-<version>-linux-x86_64.tar.gz
+# Build the portable Linux archive: dev/build/TenuvahAxiom-<version>-linux-<x86_64|arm64>.tar.gz (the CPU it runs on)
 # Untar anywhere and run TenuvahAxiom/tenuvah-axiom: no installer, no root, nothing outside the folder except the
 # user's data (XDG dirs) and the .desktop entry TinyJS registers on first run. Needs WebKitGTK 4.1 (libwebkit2gtk-4.1-0).
 #   wsl -d Ubuntu -- bash dev/linux/build-linux.sh      (from the project folder on Windows)
@@ -10,13 +10,17 @@ set -euo pipefail
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
-DL=$DEV/dl/linux
-TINY=$DEV/tinyjs-0.78.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.78.0, SHA-256 checked (dev/dl/tinyjs-0.78.0)
+TINY=$DEV/tinyjs-0.78.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.78.0 for this CPU, SHA-256 checked (dev/dl/tinyjs-0.78.0)
 # Same Python and packages as the Windows ZIP (dev/build/make_runtime.py lists them from the dev venv).
 # The "stripped" build: no debug symbols (binutils 2.42's strip corrupts these binaries, so don't strip them here).
-PY_TGZ=cpython-3.13.16+20261013-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
-PY_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.13.16%2B20261013-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
-PY_SHA=d0080766b6b74aeb81e1949ef0d9a20e6c17f7b160fb295a69b936ccb17660be
+# x86_64 or ARM64 follows the machine it runs on (the slim step runs the bundled Python's selftest, so build natively).
+case $(uname -m) in
+  x86_64)  ARCH=x86_64; PY_ARCH=x86_64;  DL=$DEV/dl/linux;       PY_SHA=d0080766b6b74aeb81e1949ef0d9a20e6c17f7b160fb295a69b936ccb17660be ;;
+  aarch64) ARCH=arm64;  PY_ARCH=aarch64; DL=$DEV/dl/linux-arm64; PY_SHA=69a30ed26198178732c37b8de0b6b5191479fbacfe526954da776befe38f18e7 ;;
+  *) echo "unsupported CPU $(uname -m)"; exit 1 ;;
+esac
+PY_TGZ=cpython-3.13.16+20261013-$PY_ARCH-unknown-linux-gnu-install_only_stripped.tar.gz
+PY_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261013/${PY_TGZ/+/%2B}
 PKGS="numpy==2.5.4 scipy==1.18.1 sympy==1.14.0 mpmath==1.3.0 Pint==0.26.1 typing_extensions==4.16.0 platformdirs==4.13.0 flexparser==0.4 flexcache==0.3"
 
 cfg() { python3 -c "import json,sys; print(json.load(open('$APP/tinyjs.json'))['$1'])"; }
@@ -58,7 +62,7 @@ mv "$WORK/app/dist" "$STAGE"
 mv "$WORK/python" "$STAGE/resources/runtime"
 "$STAGE/resources/runtime/bin/python3" -m compileall -q --invalidation-mode unchecked-hash "$STAGE/resources/python" >/dev/null
 cat > "$STAGE/README.txt" <<EOF
-$TITLE $VERSION — portable (Linux x86_64)
+$TITLE $VERSION — portable (Linux $ARCH)
 
 Run:      ./$NAME   (from this folder, or double-click it in a file manager). No installation, no root.
           The first run adds "$TITLE" to your applications menu.
@@ -82,7 +86,7 @@ Help:     F1 (Help > User manual) explains every mode and lists every function w
 EOF
 
 # 4. tar.gz
-TGZ=$OUT/$PRODUCT-$VERSION-linux-x86_64.tar.gz
+TGZ=$OUT/$PRODUCT-$VERSION-linux-$ARCH.tar.gz
 tar -czf "$TGZ.part" -C "$WORK" "$PRODUCT" && mv "$TGZ.part" "$TGZ"   # an interrupted build never leaves a truncated archive under the final name
 echo "$TGZ: $(find "$STAGE" -type f | wc -l) files, $(du -sm "$STAGE" | cut -f1) MB unpacked, $(du -m "$TGZ" | cut -f1) MB"
 echo "SHA-256 $(sha256sum "$TGZ" | cut -d' ' -f1)"

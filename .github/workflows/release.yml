@@ -61,19 +61,25 @@ jobs:
 
   linux:
     needs: check
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:   # native runners: the build runs the bundled Python's selftest
+          - { arch: x86_64, runner: ubuntu-24.04,     sha: 261c21e826d6fa45d4881e47129dba951298f0bd1612ce766701dec9613ed4c1 }
+          - { arch: arm64,  runner: ubuntu-24.04-arm, sha: a74c75186638ca2b03bfec4590de70217bd76641f159fcfd86845f0121561fde }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: TinyJS
         run: |
-          f=$RUNNER_TEMP/tinyjs-linux-x86_64.tar.gz
-          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern tinyjs-linux-x86_64.tar.gz --output "$f"
-          echo "261c21e826d6fa45d4881e47129dba951298f0bd1612ce766701dec9613ed4c1  $f" | sha256sum -c -
+          f=$RUNNER_TEMP/tinyjs-linux-${{ matrix.arch }}.tar.gz
+          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern "tinyjs-linux-${{ matrix.arch }}.tar.gz" --output "$f"
+          echo "${{ matrix.sha }}  $f" | sha256sum -c -
           mkdir -p dev/tinyjs-0.78.0-linux && tar -xzf "$f" -C dev/tinyjs-0.78.0-linux --strip-components=1
       - name: Build
         run: bash dev/linux/build-linux.sh
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: dev/build/TenuvahAxiom-*-linux-x86_64.tar.gz, if-no-files-found: error, compression-level: 0 }
+        with: { name: 'linux-${{ matrix.arch }}', path: 'dev/build/TenuvahAxiom-*-linux-${{ matrix.arch }}.tar.gz', if-no-files-found: error, compression-level: 0 }
 
   macos:
     needs: check
