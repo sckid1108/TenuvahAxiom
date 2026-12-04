@@ -128,6 +128,8 @@ dev/                        ALL dev-only files; deleting it removes nothing that
 
 Keep every dev artifact (tools, caches, test output, screenshots, scratch) under `dev/`.
 
+`CHANGELOG.md` (Keep a Changelog, started 2026-12-04): add user-visible changes under [Unreleased]; on a release, rename it to the version + date, then tag.
+
 ## Commands
 
 ```powershell
