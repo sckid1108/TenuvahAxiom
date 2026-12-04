@@ -198,7 +198,7 @@ Tenuvah Axiom is portable: there is no installer, and it needs no administrator 
 - **Windows 10/11 (64-bit):** unzip `TenuvahAxiom-<version>-win-x64.zip` (Intel/AMD) or `-win-arm64.zip` (Windows on ARM, built natively) anywhere, then run `Tenuvah Axiom.exe`.
   WebView2 is already part of Windows. The exe isn't code-signed yet, so Windows SmartScreen may ask you to confirm
   (More info → Run anyway).
-- **Linux x86_64:** untar `TenuvahAxiom-<version>-linux-x86_64.tar.gz` and run `TenuvahAxiom/tenuvah-axiom`.
+- **Linux (x86_64 or ARM64):** untar `TenuvahAxiom-<version>-linux-x86_64.tar.gz` (or `-linux-arm64.tar.gz`) and run `TenuvahAxiom/tenuvah-axiom`.
   It needs glibc 2.35+, `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1`.
 - **macOS (Apple Silicon or Intel):** unzip `TenuvahAxiom-<version>-macos-arm64.zip` (M1 and later) or `-macos-x86_64.zip` (Intel) and open `Tenuvah Axiom.app`. The app
   isn't notarized by Apple, so the first time macOS blocks it: open System Settings → Privacy & Security and click
