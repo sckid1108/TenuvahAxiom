@@ -1,4 +1,4 @@
-# Build the portable ZIP: dev\build\TenuvahAxiom-<version>-win-x64.zip
+# Build the portable ZIP: dev\build\TenuvahAxiom-<version>-win-<x64|arm64>.zip (x64 or ARM64: the dev venv's Python decides)
 # Unzip anywhere and run "Tenuvah Axiom\Tenuvah Axiom.exe": no installer, no admin, nothing outside the folder
 # except the user's data in %APPDATA%\local.tenuvah.axiom. Needs WebView2 (built into Windows 10/11).
 #   pwsh -File dev\build.ps1              # reuse dev\build\runtime if present
@@ -20,6 +20,9 @@ if ($LASTEXITCODE) { throw 'make_runtime.py failed' }
 # The tests run on the venv's Python; the ZIP ships the cached runtime. Say so when they have drifted apart.
 $shipPy = & (Join-Path $out 'runtime\python.exe') -c "import sys; print(sys.version.split()[0])"
 $testPy = & (Join-Path $dev 'venv\Scripts\python.exe') -c "import sys; print(sys.version.split()[0])"
+# x64 or ARM64 follows the dev venv's Python (its runtime ships); TinyJS builds for the machine it runs on
+$arch = @{ 'win-amd64' = 'x64'; 'win-arm64' = 'arm64' }[(& (Join-Path $out 'runtime\python.exe') -c "import sysconfig; print(sysconfig.get_platform())")]
+if (-not $arch) { throw 'The bundled Python is neither win-amd64 nor win-arm64' }
 if ($shipPy -ne $testPy) { Write-Warning "The ZIP ships Python $shipPy but the tests ran on $testPy (dev venv). -NewRuntime rebuilds the bundled Python from the venv's; dev/linux/build-linux.sh pins its own." }
 
 # 2. TinyJS build -> app\dist (moved out below so app\ stays sources only)
@@ -62,7 +65,7 @@ Help:     F1 (Help > User manual) explains every mode and lists every function (
 # 4. ZIP (Windows' built-in bsdtar: fast, keeps file times). Written beside the old one and checked before it replaces
 #    it, so a failed or interrupted run leaves the last good ZIP as it was (review 2026-12-02 #20). The temporary
 #    name still ends in .zip: tar -a picks the format from it.
-$zip = Join-Path $out "TenuvahAxiom-$($cfg.version)-win-x64.zip"
+$zip = Join-Path $out "TenuvahAxiom-$($cfg.version)-win-$arch.zip"
 $partial = $zip -replace '\.zip$', '.partial.zip'
 Remove-Item $partial -ErrorAction SilentlyContinue
 $files = Get-ChildItem $stage -Recurse -File

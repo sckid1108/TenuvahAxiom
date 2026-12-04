@@ -30,11 +30,17 @@ jobs:
 
   windows:
     needs: check
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:   # native runners: the build runs the bundled Python's selftest; TinyJS builds for its host
+          - { arch: x64,   tiny: x86_64, runner: windows-2025,   sha: 068B067BE6394CC7F2FD2C7600123175839B12144FE324AEF7DF0E5FC14007F6 }
+          - { arch: arm64, tiny: arm64,  runner: windows-11-arm, sha: 745BB24B52E3031667BE35C0119A4CD9EAFD83BBD57844EA64214899821BB6FD }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.13' }
+        with: { python-version: '3.13', architecture: '${{ matrix.arch }}' }
       - name: Dev venv (the packages the app ships)
         shell: pwsh
         run: |
@@ -43,15 +49,15 @@ jobs:
       - name: TinyJS
         shell: pwsh
         run: |
-          $zip = "$env:RUNNER_TEMP/tinyjs-windows-x86_64.zip"
-          gh release download $env:TINYJS_TAG --repo tarwin/tinyjsapp --pattern tinyjs-windows-x86_64.zip --output $zip
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '068B067BE6394CC7F2FD2C7600123175839B12144FE324AEF7DF0E5FC14007F6') { throw 'TinyJS checksum mismatch' }
+          $zip = "$env:RUNNER_TEMP/tinyjs-windows-${{ matrix.tiny }}.zip"
+          gh release download $env:TINYJS_TAG --repo tarwin/tinyjsapp --pattern "tinyjs-windows-${{ matrix.tiny }}.zip" --output $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '${{ matrix.sha }}') { throw 'TinyJS checksum mismatch' }
           Expand-Archive $zip dev/tinyjs-0.78.0
       - name: Build
         shell: pwsh
         run: pwsh -File dev/build.ps1 -NewRuntime
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dev/build/TenuvahAxiom-*-win-x64.zip, if-no-files-found: error, compression-level: 0 }
+        with: { name: 'windows-${{ matrix.arch }}', path: 'dev/build/TenuvahAxiom-*-win-${{ matrix.arch }}.zip', if-no-files-found: error, compression-level: 0 }
 
   linux:
     needs: check
