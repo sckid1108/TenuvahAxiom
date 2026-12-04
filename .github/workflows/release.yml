@@ -71,19 +71,27 @@ jobs:
 
   macos:
     needs: check
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:   # native runners: the build runs the bundled Python's selftest
+          - { arch: arm64,  runner: macos-15,       sha: 1e009ccce77f7324d23962a202dd930cfef4c7690b8f669b342f78803d3a234d }
+          - { arch: x86_64, runner: macos-15-intel, sha: 7a3ddac693b671fddd243d07c36d75ee98effa0eb602181a741ca9b480ff0d99 }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: TinyJS
         run: |
-          f=$RUNNER_TEMP/tinyjs-macos-arm64.tar.gz
-          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern tinyjs-macos-arm64.tar.gz --output "$f"
-          echo "1e009ccce77f7324d23962a202dd930cfef4c7690b8f669b342f78803d3a234d  $f" | shasum -a 256 -c -
+          f=$RUNNER_TEMP/tinyjs-macos-${{ matrix.arch }}.tar.gz
+          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern "tinyjs-macos-${{ matrix.arch }}.tar.gz" --output "$f"
+          echo "${{ matrix.sha }}  $f" | shasum -a 256 -c -
           mkdir -p dev/tinyjs-0.78.0-macos && tar -xzf "$f" -C dev/tinyjs-0.78.0-macos --strip-components=1
       - name: Build
-        run: bash dev/macos/build-macos.sh
+        run: |
+          [ "$(uname -m)" = "${{ matrix.arch }}" ] || { echo "runner is $(uname -m), expected ${{ matrix.arch }}"; exit 1; }
+          bash dev/macos/build-macos.sh
       - uses: actions/upload-artifact@v4
-        with: { name: macos, path: dev/build/TenuvahAxiom-*-macos-arm64.zip, if-no-files-found: error, compression-level: 0 }
+        with: { name: 'macos-${{ matrix.arch }}', path: 'dev/build/TenuvahAxiom-*-macos-${{ matrix.arch }}.zip', if-no-files-found: error, compression-level: 0 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

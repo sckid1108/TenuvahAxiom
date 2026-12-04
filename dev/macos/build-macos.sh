@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
-# Build the macOS app: dev/build/TenuvahAxiom-<version>-macos-arm64.zip holding "Tenuvah Axiom.app" (Apple Silicon).
-# Run on a Mac (GitHub Actions: .github/workflows/release.yml), with TinyJS's macOS release in dev/tinyjs-0.78.0-macos:
+# Build the macOS app: dev/build/TenuvahAxiom-<version>-macos-<arm64|x86_64>.zip holding "Tenuvah Axiom.app", for the
+# architecture of the Mac it runs on (Apple Silicon or Intel; GitHub Actions: .github/workflows/release.yml runs both),
+# with TinyJS's macOS release for that architecture in dev/tinyjs-0.78.0-macos:
 #   bash dev/macos/build-macos.sh
 # Same steps as dev/linux/build-linux.sh: a portable CPython (python-build-standalone, SHA-256 checked) plus the
 # app's packages, slimmed by dev/build/slim_runtime.py (which runs the helper selftest before and after). The runtime
 # is copied into the .app AFTER `tinyjs build` (its resource copy drops exec bits and refuses symlinks), then the bundle is re-signed
 # (ad-hoc: no Apple Developer ID, so Gatekeeper asks once; see README).
-# shortcut: Apple Silicon only (arm64), and not notarized; add an x86_64 build and notarization when someone needs them.
+# shortcut: not notarized; add notarization when there is an Apple Developer ID.
 set -euo pipefail
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
-DL=$DEV/dl/macos
+ARCH=$(uname -m)                           # arm64 | x86_64: the slim step runs the bundled Python, so build natively
+DL=$DEV/dl/macos-$ARCH
 TINY=$DEV/tinyjs-0.78.0-macos/tinyjs
-PY_TGZ=cpython-3.13.16+20261013-aarch64-apple-darwin-install_only_stripped.tar.gz
-PY_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.13.16%2B20261013-aarch64-apple-darwin-install_only_stripped.tar.gz
-PY_SHA=16a5332fb0dcb77f163fc8f8cbccd95be1644cc53e68e5d2a79f50afd6680a0e
+case $ARCH in
+  arm64)  PY_ARCH=aarch64; PY_SHA=16a5332fb0dcb77f163fc8f8cbccd95be1644cc53e68e5d2a79f50afd6680a0e ;;
+  x86_64) PY_ARCH=x86_64;  PY_SHA=f507ae04eb7747cd97cb484e8c5d83936cbfc52d9b08a1f35c00b47c707b1ae1 ;;
+  *) echo "unsupported Mac architecture $ARCH"; exit 1 ;;
+esac
+PY_TGZ=cpython-3.13.16+20261013-$PY_ARCH-apple-darwin-install_only_stripped.tar.gz
+PY_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261013/${PY_TGZ/+/%2B}
 PKGS="numpy==2.5.4 scipy==1.18.1 sympy==1.14.0 mpmath==1.3.0 Pint==0.26.1 typing_extensions==4.16.0 platformdirs==4.13.0 flexparser==0.4 flexcache==0.3"
 
 cfg() { python3 -c "import json,sys; print(json.load(open('$APP/tinyjs.json'))['$1'])"; }
@@ -44,7 +50,7 @@ $PY "$DEV/build/slim_runtime.py" "$WORK/python" "$APP/resources/python"
 # 2. A copy of app/, precompiled, `tinyjs build`, then the runtime into the .app and a fresh signature
 rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/app/"
 "$WORK/python/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
-(cd "$WORK/app" && "$TINY" build --arch arm64)
+(cd "$WORK/app" && "$TINY" build --arch "$ARCH")
 BUNDLE="$WORK/app/dist/$TITLE.app"
 # tinyjs copies resources as data (no exec bits, no symlinks), so the runtime goes in afterwards, as on Linux;
 # ditto keeps both, then the bundle is signed again (ad-hoc) so the seal covers it
@@ -58,7 +64,7 @@ codesign --verify --deep --strict "$BUNDLE"
   | tail -1 | grep -q '"numeric": "4"') || { echo "the bundled Python worker did not answer"; exit 1; }
 
 # 3. Zip the .app (ditto keeps symlinks, permissions and the signature)
-ZIP=$OUT/TenuvahAxiom-$VERSION-macos-arm64.zip
+ZIP=$OUT/TenuvahAxiom-$VERSION-macos-$ARCH.zip
 rm -f "$ZIP.part"
 ditto -c -k --keepParent "$BUNDLE" "$ZIP.part" && mv "$ZIP.part" "$ZIP"
 echo "$ZIP: $(find "$BUNDLE" -type f | wc -l | tr -d ' ') files, $(du -sm "$BUNDLE" | cut -f1) MB unpacked, $(du -m "$ZIP" | cut -f1) MB"
