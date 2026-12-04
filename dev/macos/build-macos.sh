@@ -4,7 +4,7 @@
 #   bash dev/macos/build-macos.sh
 # Same steps as dev/linux/build-linux.sh: a portable CPython (python-build-standalone, SHA-256 checked) plus the
 # app's packages, slimmed by dev/build/slim_runtime.py (which runs the helper selftest before and after). The runtime
-# goes into resources/ BEFORE `tinyjs build`, which puts resources inside the .app and code-signs the whole bundle
+# is copied into the .app AFTER `tinyjs build` (its resource copy drops exec bits and refuses symlinks), then the bundle is re-signed
 # (ad-hoc: no Apple Developer ID, so Gatekeeper asks once; see README).
 # shortcut: Apple Silicon only (arm64), and not notarized; add an x86_64 build and notarization when someone needs them.
 set -euo pipefail
@@ -41,14 +41,15 @@ find "$WORK/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 $PY -c 'import numpy, scipy, sympy, mpmath, pint, scipy.optimize, scipy.signal, scipy.integrate, scipy.linalg'
 $PY "$DEV/build/slim_runtime.py" "$WORK/python" "$APP/resources/python"
 
-# 2. A copy of app/ with the runtime in resources/, precompiled, then `tinyjs build` (bundles and signs it)
+# 2. A copy of app/, precompiled, `tinyjs build`, then the runtime into the .app and a fresh signature
 rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/app/"
-mv "$WORK/python" "$WORK/app/resources/runtime"
-# tinyjs build refuses symlinks in resources (bin/python3 -> python3.13 …): replace each with a copy of its target
-find "$WORK/app/resources/runtime" -type l | while read -r l; do cp -RL "$l" "$l.tmp" && rm "$l" && mv "$l.tmp" "$l"; done
-"$WORK/app/resources/runtime/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
+"$WORK/python/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
 (cd "$WORK/app" && "$TINY" build --arch arm64)
 BUNDLE="$WORK/app/dist/$TITLE.app"
+# tinyjs copies resources as data (no exec bits, no symlinks), so the runtime goes in afterwards, as on Linux;
+# ditto keeps both, then the bundle is signed again (ad-hoc) so the seal covers it
+ditto "$WORK/python" "$BUNDLE/Contents/Resources/app/resources/runtime"
+codesign --force --deep --sign - "$BUNDLE"
 [ -x "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" ] || { echo "the runtime is not inside $BUNDLE"; exit 1; }
 codesign --verify --deep --strict "$BUNDLE"
 # the packaged Python answers from inside the bundle (a foreign cwd, a bogus PYTHONPATH: it must ignore both)

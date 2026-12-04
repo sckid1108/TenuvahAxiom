@@ -93,8 +93,8 @@ app/                        the application (everything that ships)
 dev/                        ALL dev-only files; deleting it removes nothing that ships
   tinyjs-0.78.0-linux/      the same TinyJS release for Linux x86_64 (dev/dl/tinyjs-0.78.0/tinyjs-linux-x86_64.tar.gz from the GitHub
                             release v0.78.0, SHA-256 261c21e8… checked against its checksums.txt and GitHub's digest, top-level tinyjs/ flattened; used from WSL by dev/linux)
-  macos/                    build-macos.sh (Apple Silicon .app zip; python-build-standalone + wheels, slim_runtime, runtime placed in resources/
-                            before `tinyjs build --arch arm64`, which bundles + ad-hoc signs; codesign --verify + a worker round trip). Runs only on a Mac:
+  macos/                    build-macos.sh (Apple Silicon .app zip; python-build-standalone + wheels, slim_runtime, `tinyjs build --arch arm64`, then the runtime ditto-ed into the .app (TinyJS copies resources as data: no exec bits, no symlinks)
+                            and the bundle re-signed ad-hoc; codesign --verify + a worker round trip). Runs only on a Mac:
                             GitHub Actions `.github/workflows/release.yml` (2026-12-04) builds Windows (build.ps1 -NewRuntime), Linux and macOS on hosted
                             runners; a tag vX.Y.Z (must equal tinyjs.json version) publishes a release with SHA256SUMS.txt, a manual run only uploads
                             artifacts. Not notarized, not tried on a real Mac; About shows WebKitGTK only on Linux (IS_LINUX in main.js)
