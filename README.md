@@ -10,7 +10,7 @@ and the unit sense of an engineer's notebook, in one small portable app that nev
 
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0b1220)
 ![License](https://img.shields.io/badge/license-MIT-22d3ee)
-![Version](https://img.shields.io/badge/version-0.1.9-a78bfa)
+[![Version](https://img.shields.io/badge/version-0.1.9-a78bfa)](CHANGELOG.md)
 ![Offline](https://img.shields.io/badge/network-none%20at%20runtime-f0abfc)
 
 <img src="dev/screenshots/skins/graph-3d.png" alt="Graphing mode: a 3D surface and a space curve, with the history panel" width="900">
@@ -192,7 +192,7 @@ and test result is written down there as it happened.
 
 ### Run a release
 
-Download the latest build from the [Releases page](https://github.com/sckid1108/TenuvahAxiom/releases/latest).
+Download the latest build from the [Releases page](https://github.com/sckid1108/TenuvahAxiom/releases/latest). What changed in each version is in the [changelog](CHANGELOG.md).
 Tenuvah Axiom is portable: there is no installer, and it needs no administrator rights.
 
 - **Windows 10/11 (64-bit):** unzip `TenuvahAxiom-<version>-win-x64.zip` (Intel/AMD) or `-win-arm64.zip` (Windows on ARM, built natively) anywhere, then run `Tenuvah Axiom.exe`.
