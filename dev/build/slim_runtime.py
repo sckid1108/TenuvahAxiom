@@ -70,7 +70,8 @@ def candidates(loaded):
     for pkg in PRUNE:
         groups = [(pkg, SITE / pkg)] + [(f"{pkg}.{n}", SITE / pkg / n) for n in NESTED.get(pkg, ())]
         for prefix, folder in groups:
-            for d in sorted(p for p in folder.iterdir() if p.is_dir() and p.name != "__pycache__"):
+            # a dotted folder (.dylibs on macOS) is a wheel's bundled libraries, not a subpackage
+            for d in sorted(p for p in folder.iterdir() if p.is_dir() and p.name != "__pycache__" and not p.name.startswith(".")):
                 name = f"{prefix}.{d.name}"
                 used = name in loaded or any(m.startswith(name + ".") for m in loaded)
                 if not used and d.name not in KEEP.get(pkg, ()) and not any(name.startswith(k + ".") or k == name for k in out):

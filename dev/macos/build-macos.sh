@@ -44,6 +44,8 @@ $PY "$DEV/build/slim_runtime.py" "$WORK/python" "$APP/resources/python"
 # 2. A copy of app/ with the runtime in resources/, precompiled, then `tinyjs build` (bundles and signs it)
 rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/app/"
 mv "$WORK/python" "$WORK/app/resources/runtime"
+# tinyjs build refuses symlinks in resources (bin/python3 -> python3.13 …): replace each with a copy of its target
+find "$WORK/app/resources/runtime" -type l | while read -r l; do cp -RL "$l" "$l.tmp" && rm "$l" && mv "$l.tmp" "$l"; done
 "$WORK/app/resources/runtime/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
 (cd "$WORK/app" && "$TINY" build --arch arm64)
 BUNDLE="$WORK/app/dist/$TITLE.app"

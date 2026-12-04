@@ -8,7 +8,7 @@
 The ease of Windows Calculator, the graphing of Desmos, the step-by-step algebra of Symbolab,
 and the unit sense of an engineer's notebook, in one small portable app that never touches the network.
 
-![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Linux%20x86__64-0b1220)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0b1220)
 ![License](https://img.shields.io/badge/license-MIT-22d3ee)
 ![Version](https://img.shields.io/badge/version-0.1.9-a78bfa)
 ![Offline](https://img.shields.io/badge/network-none%20at%20runtime-f0abfc)
@@ -200,6 +200,9 @@ Tenuvah Axiom is portable: there is no installer, and it needs no administrator 
   (More info → Run anyway).
 - **Linux x86_64:** untar `TenuvahAxiom-<version>-linux-x86_64.tar.gz` and run `TenuvahAxiom/tenuvah-axiom`.
   It needs glibc 2.35+, `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1`.
+- **macOS (Apple Silicon):** unzip `TenuvahAxiom-<version>-macos-arm64.zip` and open `Tenuvah Axiom.app`. The app
+  isn't notarized by Apple, so the first time macOS blocks it: open System Settings → Privacy & Security and click
+  **Open Anyway**. The Mac build is made by GitHub Actions and hasn't been tried on a real Mac yet.
 
 Your settings, history, memory and variables live in your user profile, so they carry over when you replace the
 folder with a newer version.
@@ -220,6 +223,9 @@ pwsh -File dev\run.ps1 -SelfTest   # the 466-check UI self-test in the real wind
 pwsh -File dev\build.ps1           # portable Windows ZIP -> dev\build\
 wsl -d Ubuntu -- bash dev/linux/build-linux.sh   # portable Linux tar.gz
 ```
+
+GitHub Actions builds all three platforms (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` that matches
+the version in `app/tinyjs.json` builds them and publishes a release; running the workflow by hand only builds.
 
 `CLAUDE.md` has every command, the full layout of the code, and the reasoning behind it.
 
