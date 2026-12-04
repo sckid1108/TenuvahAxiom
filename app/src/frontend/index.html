@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tenuvah Axiom</title>
+<link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
+<link rel="stylesheet" href="style.css">
+<script src="brand/skins.js"></script>
+</head>
+<body>
+<!-- Loading splash (user request 2026-10-20): the skin icon spins over a progress bar until the page and the
+     Python worker are ready (app.js removes it). First in <body> so it paints before the big scripts load. -->
+<div id="splash" class="splash" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <img class="splash-icon" id="splashIcon" src="brand/icons/aurora.svg" alt="">
+  <div class="splash-bar"><div class="splash-fill" id="splashFill"></div></div>
+  <p class="splash-text" id="splashText"></p>
+</div>
+<script>
+  window.splashLog = []; // the steps shown, for the self-test
+  window.splash = (pct, text) => {
+    const el = document.getElementById('splash');
+    if (!el) return;
+    document.getElementById('splashFill').style.width = pct + '%';
+    document.getElementById('splashText').textContent = text;
+    el.setAttribute('aria-valuenow', pct);
+    window.splashLog.push({ pct, text, t: Math.round(performance.now()) }); // t: ms since the page started loading
+  };
+  splash(5, 'Starting…');
+  requestAnimationFrame(() => { window.splashFrameAt = performance.now(); }); // the self-test's paint time where the engine has no paint timing (WebKit)
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M14 3h-4v7l-3 4h10l-3-4zM12 14v7"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</svg>
+
+<div class="app panel-hidden" id="app">
+  <header class="topbar">
+    <button id="navToggle" class="icon" aria-label="Open navigation" popovertarget="nav" title="Navigation">
+      <svg><use href="#i-menu"/></svg>
+    </button>
+    <h1 id="modeTitle"></h1>
+    <button id="miniToggle" class="icon" aria-pressed="false" title="Keep on top (Alt+Up)" aria-label="Keep on top">
+      <svg><use href="#i-pin"/></svg>
+    </button>
+    <span class="spacer"></span>
+    <span id="engineStatus" class="engine-status" role="status" hidden title="Python (NumPy, SymPy…) is loading; calculations run as soon as it's ready">Starting the math engine…</span>
+    <button id="coffeeBtn" class="coffee" title="Support Tenuvah Designs: buymeacoffee.com/tenuvahdesigns (opens in your browser)">☕ Buy me a coffee</button>
+    <button id="panelToggle" class="icon" aria-label="History, memory and variables" aria-controls="sidepanel" aria-expanded="false" title="Show or hide history, memory and variables (Ctrl+H)">
+      <svg><use href="#i-history"/></svg>
+    </button>
+  </header>
+
+  <nav id="nav" class="nav" popover aria-label="Modes"></nav>
+
+  <main class="content" id="content">
+    <section class="mode" data-mode="graphing" hidden>
+      <div class="graphing">
+        <div class="controls">
+          <div class="cm-top gr-toolbar">
+            <span class="gr-mode" role="group" aria-label="Graph type"><button data-mode="2d">2D</button><button data-mode="3d">3D</button></span>
+            <button id="grPoi" title="Points of interest: roots, minima/maxima, intersections, y-intercepts (rectangular 2D)">Points</button>
+            <button id="grCoordsBtn" class="gr-coords" title="Coordinate system: click to change it and its ranges"></button>
+            <span class="spacer"></span>
+            <span class="gr-mode gr-rowview" role="group" aria-label="Row display">
+              <button data-rowview="text" title="Rows as text you type into (theta, phi and pi become θ, φ, π)">Text</button><button data-rowview="math" title="Rows drawn as math; click a row to edit it in the equation editor">Math</button>
+            </span>
+            <button id="grReset" title="Reset view (or double-click the graph)">⌂</button>
+            <button id="grSettingsBtn" title="Graph settings: coordinate system, ranges, axes">⚙</button>
+          </div>
+          <div class="gr-chips" id="grChips" role="toolbar" aria-label="Insert a variable or symbol"></div>
+          <ol class="gr-rows" id="grRows"></ol>
+          <button id="grAdd" class="gr-add">+ Add expression</button>
+          <div class="mi-error" id="grError" role="alert"></div>
+          <div class="gr-sliders" id="grSliders"></div>
+        </div>
+        <div id="plot" aria-label="Graph"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="sidepanel" class="sidepanel" aria-label="History, memory and variables">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-history" aria-controls="pane-history" aria-selected="true">History</button>
+      <button role="tab" id="tab-memory" aria-controls="pane-memory" aria-selected="false">Memory</button>
+      <button role="tab" id="tab-variables" aria-controls="pane-variables" aria-selected="false">Variables</button>
+    </div>
+    <div class="pane" id="pane-history" role="tabpanel" aria-labelledby="tab-history">
+      <p class="error-text" id="historyStatus" role="alert"></p>
+      <p class="empty" id="historyEmpty">There's no history yet.</p>
+      <ol class="list" id="historyList"></ol>
+      <div class="pane-foot">
+        <button id="historyClear" class="icon" aria-label="Clear history" title="Clear history (Ctrl+Shift+D)"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+    <div class="pane" id="pane-memory" role="tabpanel" aria-labelledby="tab-memory" hidden>
+      <p class="empty" id="memoryEmpty">There's nothing saved in memory.</p>
+      <p class="error-text" id="memoryStatus" role="alert"></p>
+      <p class="error-text" id="memoryError" role="alert"></p>
+      <ol class="list" id="memoryList"></ol>
+      <div class="pane-foot">
+        <button id="memoryClear" class="icon" aria-label="Clear all memory" title="Clear all memory (Ctrl+L)"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+    <div class="pane" id="pane-variables" role="tabpanel" aria-labelledby="tab-variables" hidden>
+      <form id="varForm" class="var-form" autocomplete="off">
+        <input id="varName" aria-label="Variable name" placeholder="r" spellcheck="false">
+        <span aria-hidden="true">=</span>
+        <input id="varValue" aria-label="Variable value" placeholder="2 pi f" spellcheck="false">
+        <button id="varSave" type="submit">Add</button>
+        <button id="varCancel" type="button" hidden>Cancel</button>
+      </form>
+      <p class="error-text" id="variablesStatus" role="alert"></p>
+      <p class="error-text" id="varError" role="alert"></p>
+      <p class="empty" id="varEmpty">Define a name once, then use it in any mode.</p>
+      <ol class="list" id="varList"></ol>
+    </div>
+  </aside>
+</div>
+
+<!-- Filled by export.js just before printing; only print media shows it (PDF export). -->
+<div id="report" class="report" aria-hidden="true"></div>
+
+<!-- Graph settings (graphing.js fills #grCoords and #grRanges for the chosen coordinate system). -->
+<dialog id="grSettings" class="gr-dialog" aria-labelledby="grSettingsTitle">
+  <h2 id="grSettingsTitle">Graph settings</h2>
+  <div class="gr-dlg-top">
+    <div class="sy-field">Dimension
+      <span class="gr-mode gr-dim" role="group" aria-label="Dimension">
+        <button type="button" data-dim="2d" title="Flat graphs: rectangular, polar or complex plane">2D</button><button type="button" data-dim="3d" title="Surfaces and space curves: rectangular, cylindrical or spherical">3D</button>
+      </span>
+    </div>
+    <label class="sy-field">Coordinates <select id="grCoords"></select></label>
+  </div>
+  <p class="gr-help" id="grCoordsHelp"></p>
+  <h3>Ranges</h3>
+  <div class="gr-ranges" id="grRanges"></div>
+  <p class="gr-help" id="grAngleNote"></p>
+  <div id="grUnitsBox">
+    <h3>Units</h3>
+    <div class="gr-units" id="grUnits"></div>
+    <p class="gr-help">Rows can carry units: 5 V sin(2π 50 Hz t). Blank infers each axis from the rows — x or t takes the unit that makes a row consistent (t tries seconds first), the first row with units sets y. Ticks get SI prefixes (4.7k, 220m); a row in a different unit shows an error.</p>
+  </div>
+  <div id="grAxes">
+    <h3>Axes</h3>
+    <div class="gr-dlg-top">
+      <label class="sy-field" title="Linear, or logarithmic (decades) for frequency sweeps. Default linear">X axis
+        <select id="xscale">
+          <option value="linear">Linear</option>
+          <option value="log">Log</option>
+        </select>
+      </label>
+      <label class="sy-field" title="Linear, logarithmic, or decibels of |y| (20·log₁₀ for voltage/amplitude, 10·log₁₀ for power). Default linear">Y axis
+        <select id="yscale">
+          <option value="linear">Linear</option>
+          <option value="log">Log</option>
+          <option value="db20">dB · 20·log₁₀|y|</option>
+          <option value="db10">dB · 10·log₁₀|y|</option>
+        </select>
+      </label>
+      <label class="gr-check" title="One unit is the same length on both axes, so circles look round. Default on"><input type="checkbox" id="grEqual"> Equal axis scales</label>
+    </div>
+  </div>
+  <div class="gr-dlg-buttons">
+    <button type="button" id="grDefaults" title="Put this coordinate system's ranges back to their defaults">Reset ranges</button>
+    <span class="spacer"></span>
+    <form method="dialog"><button class="accent">Done</button></form>
+  </div>
+</dialog>
+
+<!-- Graph expression editor (graphing.js): equation view of one row; the graph updates live behind it. -->
+<dialog id="grEditor" class="gr-dialog gr-editor" aria-labelledby="grEditorTitle">
+  <h2 id="grEditorTitle">Edit expression</h2>
+  <div id="grEditorField"></div>
+  <div class="gr-chips" id="grEditorChips" role="toolbar" aria-label="Variables"></div>
+  <div class="gr-ed-body">
+    <div id="grEditorPalette"></div>
+    <aside class="gr-ed-help">
+      <button type="button" class="gr-ed-fold" id="grEditorFold" aria-expanded="true" title="Show or hide the tips and examples">How to use</button>
+      <div id="grEditorHowBody"></div>
+    </aside>
+  </div>
+  <div class="gr-ed-status" id="grEditorStatus" role="status"></div>
+  <div class="mi-error" id="grEditorError" role="alert"></div>
+  <div class="gr-dlg-buttons">
+    <button type="button" id="grEditorCancel" title="Put the row back as it was (Esc)">Cancel</button>
+    <span class="spacer"></span>
+    <button type="button" class="accent" id="grEditorDone" title="Keep the expression (Enter)">Done</button>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <div class="settings">
+    <h3>Appearance</h3>
+    <label>Skin <select id="skin"></select></label>
+    <label>Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+    </label>
+    <h3>Calculation</h3>
+    <label>Precision
+      <select id="bits">
+        <option value="32">32-bit · single (~7 digits)</option>
+        <option value="64" selected>64-bit · double (~16 digits)</option>
+        <option value="128">128-bit · quad (~34 digits)</option>
+      </select>
+    </label>
+    <label>Number format
+      <select id="notation">
+        <option value="normal" selected>Normal (1234.5)</option>
+        <option value="scientific">Scientific (1.2345e+3)</option>
+        <option value="engineering">Engineering (1.2345e+3, 123.45e-6)</option>
+        <option value="si">SI prefix (4.7k, 220n)</option>
+      </select>
+    </label>
+    <label>Complex numbers
+      <select id="complexForm">
+        <option value="rect" selected>Rectangular (a + bi)</option>
+        <option value="polar">Polar (r ∠ θ)</option>
+        <option value="exp">Exponential (r·e^(iθ))</option>
+      </select>
+    </label>
+    <label>Angle unit
+      <select id="angle">
+        <option value="deg">Degrees</option>
+        <option value="rad" selected>Radians</option>
+        <option value="grad">Gradians</option>
+      </select>
+    </label>
+  </div>
+  <p class="hint">Changes apply immediately and are kept after restart.</p>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About</h2>
+  <table id="aboutVersions"><tbody><tr><td>Loading…</td></tr></tbody></table>
+  <p class="about-author">Tenuvah Designs © 2026 · <a id="aboutSite" href="https://www.tenuvahdesigns.com">www.tenuvahdesigns.com</a></p>
+  <form method="dialog" class="about-buttons"><button type="button" id="aboutFeedback" title="Start an email to mike@tenuvahdesigns.com in your mail app">Send feedback…</button><button autofocus>Close</button></form>
+</dialog>
+
+<!-- defer: the parser reaches the end at once, so the splash paints before the big scripts run; they still run in
+     this order, before DOMContentLoaded (app.js waits for it). Each onload moves the splash's progress bar. -->
+<script defer src="vendor/plotly.min.js" onload="window.plotlyLoadedAt = performance.now(); splash(35, 'Loading the equation editor…')"></script>
+<script defer src="vendor/mathlive/mathlive.min.js" onload="splash(50, 'Loading the calculator…')"></script>
+<script defer src="dom.js"></script>
+<script defer src="latex2calc.js"></script>
+<script defer src="app.js"></script>
+<script defer src="panel.js"></script>
+<script defer src="palette.js"></script>
+<script defer src="mathinput.js"></script>
+<script defer src="calcmode.js"></script>
+<script defer src="progcore.js"></script>
+<script defer src="programmer.js"></script>
+<script defer src="matrixgraph.js"></script>
+<script defer src="symbolic.js"></script>
+<script defer src="datecalc.js"></script>
+<script defer src="convert.js"></script>
+<script defer src="export.js"></script>
+<script defer src="physics.js"></script>
+<script defer src="graphing.js"></script>
+<script defer src="manual.js"></script>
+<script defer src="shell.js" onload="splash(65, 'Restoring your settings…')"></script>
+<script>splash(10, 'Loading the graph engine…');</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+--- a/runtime/bridge.js
++++ b/runtime/bridge.js
+@@ -1913,7 +1913,7 @@
+       // autoplay: WKWebView never gates playback on a gesture, Chromium does
+       // — and satellite windows (visualizers analysing a silent twin stream)
+       // may never receive a click at all.
+-      const flags = ['--allow-file-access-from-files', '--ignore-gpu-blocklist',
++      const flags = ['--disable-accelerated-video-decode', '--allow-file-access-from-files', '--ignore-gpu-blocklist',
+                      '--enable-unsafe-webgpu',
+                      '--autoplay-policy=no-user-gesture-required'];
+       let extra = spawnEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS || '';

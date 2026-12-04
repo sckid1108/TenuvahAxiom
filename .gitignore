@@ -1,0 +1,24 @@
+# Rebuildable or downloaded (see CLAUDE.md "Commands"): virtualenv, TinyJS CLIs, downloads, build output
+dev/venv/
+dev/tinyjs-*/
+dev/dl/
+dev/build/*
+!dev/build/make_runtime.py
+!dev/build/slim_runtime.py
+app/.build/
+app/dist/
+**/.build/
+__pycache__/
+*.pyc
+
+# The isolated dev profile holds app data (history, settings, WebView2 profile): private, never shared
+dev/profile/
+
+# Test output and scratch
+dev/last-run*.log
+dev/ui-test-results.json
+dev/excel-check-sample.xlsx
+dev/.superpowers/
+
+# Local editor/agent settings
+.claude/settings.local.json

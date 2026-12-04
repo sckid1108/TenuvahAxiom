@@ -1,0 +1,71 @@
+--- a/runtime/bridge.js
++++ b/runtime/bridge.js
+@@ -1403,11 +1403,35 @@
+     throw new Error(`embedURL: ${host} isn't an allowed embed host — add it to "embedHosts" in tinyjs.json`);
+   return u.href;
+ }
+-export function embedPage(href) {
++export function embedPage(href, nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),
++  (b) => b.toString(16).padStart(2, '0')).join('')) {
++  if (!/^[a-f0-9]{32}$/.test(nonce)) throw new TypeError('embedPage: invalid script nonce');
+   const attr = href.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
++  // Vimeo replies to its immediate parent. Keep that hop inside this wrapper;
++  // exposing frames[0] alone only provides the command half of the connection.
++  const relay = `(() => {
++    const player = document.querySelector('iframe');
++    const origin = ${JSON.stringify(new URL(href).origin)};
++    let parentOrigin = null;
++    const bounded = (value) => {
++      if (typeof value !== 'string' && (!value || typeof value !== 'object' || Array.isArray(value))) return false;
++      try { return JSON.stringify(value).length <= 65536; } catch { return false; }
++    };
++    addEventListener('message', (event) => {
++      if (event.source === parent) {
++        const data = event.data;
++        if (!data || data.tinyjsEmbed !== 'v1' || data.type !== 'command' || !bounded(data.message)) return;
++        parentOrigin = event.origin;
++        player.contentWindow.postMessage(data.message, origin);
++      } else if (event.source === player.contentWindow && event.origin === origin && parentOrigin !== null && bounded(event.data)) {
++        parent.postMessage({ tinyjsEmbed: 'v1', type: 'event', origin, message: event.data }, parentOrigin === 'null' ? '*' : parentOrigin);
++      }
++    });
++  })();`;
+   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Embed</title></head><body style="margin:0">` +
+     `<iframe style="display:block;border:0;width:100vw;height:100vh" title="Embedded content" src="${attr}" ` +
+-    `referrerpolicy="strict-origin-when-cross-origin" allow="${EMBED_ALLOW}" allowfullscreen></iframe></body></html>`;
++    `referrerpolicy="strict-origin-when-cross-origin" allow="${EMBED_ALLOW}" allowfullscreen></iframe>` +
++    `<script nonce="${nonce}">${relay}</script></body></html>`;
+ }
+ export function makeEmbedHost(extraHosts) {
+   const byId = new Map();   // id -> page
+@@ -1424,16 +1448,17 @@
+         fetch(req) {
+           if (req.method !== 'GET') return notFound();
+           if (req.headers.get('host') !== `127.0.0.1:${server.port}`) return notFound();
+-          const page = byId.get(new URL(req.url).pathname.replace(/^\/e\//, ''));
++          const pageId = new URL(req.url).pathname.replace(/^\/e\//, '');
++          const page = byId.get(pageId);
+           if (!page) return notFound();
+           return new Response(page, { headers: {
+             'content-type': 'text/html; charset=utf-8',
+             'cache-control': 'no-store',
+             'x-content-type-options': 'nosniff',
+             'referrer-policy': 'strict-origin-when-cross-origin',
+-            // The page has no script of its own. https: and not the target's
+-            // origin, or a player's redirect to another of its hosts would die.
+-            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src https:",
++            // Only our fixed relay script runs; player scripts stay inside the
++            // HTTPS child frame, including redirects to another player host.
++            'content-security-policy': `default-src 'none'; script-src 'nonce-${pageId}'; style-src 'unsafe-inline'; frame-src https:`,
+           } });
+         },
+       });
+@@ -1451,7 +1476,7 @@
+         id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+           (b) => b.toString(16).padStart(2, '0')).join('');
+         idFor.set(href, id);
+-        byId.set(id, embedPage(href));
++        byId.set(id, embedPage(href, id));
+       }
+       return `http://127.0.0.1:${server.port}/e/${id}`;
+     },

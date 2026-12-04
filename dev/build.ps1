@@ -1,0 +1,84 @@
+# Build the portable ZIP: dev\build\TenuvahAxiom-<version>-win-x64.zip
+# Unzip anywhere and run "Tenuvah Axiom\Tenuvah Axiom.exe": no installer, no admin, nothing outside the folder
+# except the user's data in %APPDATA%\local.tenuvah.axiom. Needs WebView2 (built into Windows 10/11).
+#   pwsh -File dev\build.ps1              # reuse dev\build\runtime if present
+#   pwsh -File dev\build.ps1 -NewRuntime  # rebuild the bundled Python first
+param([switch]$NewRuntime)
+$ErrorActionPreference = 'Stop'
+$dev = $PSScriptRoot
+$app = (Resolve-Path (Join-Path $dev '..\app')).Path
+$out = Join-Path $dev 'build'
+$tiny = Join-Path $dev 'tinyjs-0.78.0\tinyjs.cmd'
+$cfg = Get-Content (Join-Path $app 'tinyjs.json') -Raw | ConvertFrom-Json
+$product = $cfg.title  # "Tenuvah Axiom": folder and exe name
+if (-not $product -or -not $cfg.version -or -not $cfg.name) { throw 'tinyjs.json needs title, name and version' }  # (an empty title would make the stage folder dev\build itself)
+
+# 1. Bundled Python (cached; see dev\build\make_runtime.py)
+$pyArgs = @((Join-Path $out 'make_runtime.py')); if ($NewRuntime) { $pyArgs += '--force' }
+& (Join-Path $dev 'venv\Scripts\python.exe') @pyArgs
+if ($LASTEXITCODE) { throw 'make_runtime.py failed' }
+# The tests run on the venv's Python; the ZIP ships the cached runtime. Say so when they have drifted apart.
+$shipPy = & (Join-Path $out 'runtime\python.exe') -c "import sys; print(sys.version.split()[0])"
+$testPy = & (Join-Path $dev 'venv\Scripts\python.exe') -c "import sys; print(sys.version.split()[0])"
+if ($shipPy -ne $testPy) { Write-Warning "The ZIP ships Python $shipPy but the tests ran on $testPy (dev venv). -NewRuntime rebuilds the bundled Python from the venv's; dev/linux/build-linux.sh pins its own." }
+
+# 2. TinyJS build -> app\dist (moved out below so app\ stays sources only)
+Remove-Item -Recurse -Force (Join-Path $app 'resources\python\__pycache__') -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force (Join-Path $app 'dist') -ErrorAction SilentlyContinue
+Push-Location $app
+try { & $tiny build; if ($LASTEXITCODE) { throw "tinyjs build failed ($LASTEXITCODE)" } } finally { Pop-Location }
+
+# 3. Stage "Tenuvah Axiom\": TinyJS output + bundled Python + README
+$stage = Join-Path $out $product
+Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+Move-Item (Join-Path $app 'dist') $stage
+Rename-Item (Join-Path $stage "$($cfg.name).exe") "$product.exe"
+robocopy (Join-Path $out 'runtime') (Join-Path $stage 'resources\runtime') /E /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "copying the runtime failed (robocopy $LASTEXITCODE)" }
+# Slim the staged copy (the cached dev\build\runtime stays whole): unused SciPy/SymPy parts out, compiled-only Python,
+# SymPy/mpmath and the standard library in zips. It runs the helper selftest before and after, and fails the build if
+# the slim runtime doesn't pass (dev\build\slim_runtime.py; 220 MB / 5,385 files -> 146 MB / 1,117 files on 0.1.9).
+& (Join-Path $stage 'resources\runtime\python.exe') -I (Join-Path $out 'slim_runtime.py') (Join-Path $stage 'resources\runtime') (Join-Path $app 'resources\python')
+if ($LASTEXITCODE) { throw 'slimming the runtime failed' }
+& (Join-Path $stage 'resources\runtime\python.exe') -m compileall -q --invalidation-mode unchecked-hash (Join-Path $stage 'resources\python')
+@"
+$product $($cfg.version) — portable (Windows 10/11, 64-bit)
+
+Run:      double-click "$product.exe". No installation, no administrator rights.
+Move:     move or copy the whole "$product" folder anywhere (Desktop, USB stick, C:\Tools).
+Update:   delete this folder and unzip the new version. Your settings, variables, memory and
+          history are kept in %APPDATA%\$($cfg.id) and carry over.
+Remove:   delete this folder (and %APPDATA%\$($cfg.id) to remove your data too).
+Needs:    Microsoft Edge WebView2 Runtime (built into Windows 10 and 11).
+
+Bundled:  Python $((& (Join-Path $stage 'resources\runtime\python.exe') -c "import sys; print(sys.version.split()[0])")) with NumPy, SciPy, SymPy, mpmath and Pint
+          (resources\runtime; licences in resources\runtime\LICENSE.txt and Lib\site-packages\*.dist-info),
+          Plotly.js and MathLive (MIT). Help > About lists every version.
+
+Help:     F1 (Help > User manual) explains every mode and lists every function (sums and products,
+          piecewise functions, |x|, vector calculus, units, matrices...) with Try-it examples.
+"@ | Set-Content (Join-Path $stage 'README.txt') -Encoding utf8
+
+# 4. ZIP (Windows' built-in bsdtar: fast, keeps file times). Written beside the old one and checked before it replaces
+#    it, so a failed or interrupted run leaves the last good ZIP as it was (review 2026-12-02 #20). The temporary
+#    name still ends in .zip: tar -a picks the format from it.
+$zip = Join-Path $out "TenuvahAxiom-$($cfg.version)-win-x64.zip"
+$partial = $zip -replace '\.zip$', '.partial.zip'
+Remove-Item $partial -ErrorAction SilentlyContinue
+$files = Get-ChildItem $stage -Recurse -File
+try {
+    tar.exe -a -c -f $partial -C $out $product
+    if ($LASTEXITCODE) { throw 'zip failed' }
+    $entries = @(tar.exe -t -f $partial) | Where-Object { $_ -notmatch '/$' }
+    if ($LASTEXITCODE) { throw 'zip unreadable' }
+    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.py"
+    $missing = $need | Where-Object { $entries -notcontains $_ }
+    if ($missing) { throw "zip lacks $($missing -join ', ')" }
+    if ($entries.Count -ne $files.Count) { throw "zip holds $($entries.Count) files, the staged folder $($files.Count)" }
+    Move-Item -Force $partial $zip   # same folder, so a rename: the old ZIP is replaced only now
+} catch {
+    Remove-Item $partial -ErrorAction SilentlyContinue
+    throw
+}
+'{0}: {1:N0} files, {2:N0} MB unzipped, {3:N0} MB zip' -f $zip, $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB), ((Get-Item $zip).Length / 1MB)
+'SHA-256 ' + (Get-FileHash $zip -Algorithm SHA256).Hash

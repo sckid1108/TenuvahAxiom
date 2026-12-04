@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenuvah Axiom skins</title>
+<style>
+  :root { --bg: #f4f4f2; --fg: #1b1b1b; --muted: #6b6b6b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #ececec; --muted: #9a9a9a; } }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--fg); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 20px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  img { width: 100%; height: auto; border-radius: 8px; border: 1px solid rgb(128 128 128 / .3); display: block; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Tenuvah Axiom: all skins</h1>
+<p>Captured from the real app window (dev\run.ps1 -Gallery). Aurora is the default.</p>
+<h2>Plot scales</h2>
+<div class="row">
+  <figure><img src="scale-db-logx.png" alt="First-order low-pass in dB over log x"><figcaption>dB (20·log₁₀|y|) over log x: 1/√(1+x²), −3 dB at x = 1, −20 dB/decade</figcaption></figure>
+  <figure><img src="scale-loglog.png" alt="Log-log plot of x squared plus 10"><figcaption>Log-log: x² + 10</figcaption></figure>
+</div>
+<div id="sheet"></div>
+<script>
+const skins = [['aurora', 'Aurora (default)'], ['fluent', 'Fluent teal'], ['scope', 'Scope amber'],
+  ['indigo', 'Indigo ink'], ['keystone', 'Classic orange'], ['pcb', 'PCB green']];
+document.getElementById('sheet').innerHTML = skins.map(([id, name]) => `
+  <h2>${name}</h2>
+  <div class="row">${['dark', 'light'].map((m) => `
+    <figure><img src="${id}-${m}.png" alt="${name}, ${m} theme" loading="lazy"><figcaption>${m}</figcaption></figure>`).join('')}
+  </div>`).join('');
+</script>
+</body>
+</html>

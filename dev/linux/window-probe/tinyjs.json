@@ -1,0 +1,8 @@
+{
+  "name": "window-probe",
+  "title": "Window probe",
+  "size": "1280x720",
+  "id": "local.tenuvah.windowprobe",
+  "version": "0.0.1",
+  "linux": { "windowPlacement": true }
+}
