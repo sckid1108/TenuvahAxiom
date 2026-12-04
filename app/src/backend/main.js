@@ -16,6 +16,7 @@ const TIMEOUT_MS = 30000;
 // Python: TENUVAH_PYTHON if set, else the bundled runtime (resources/runtime, ZIP/tar.gz only), else the dev venv.
 // Windows and Linux (dev\linux\build-linux.sh): txiki has no tjs.platform; TinyJS's bridge.js tests OS the same way.
 const IS_WIN = tjs.env.OS === 'Windows_NT';
+const IS_LINUX = !IS_WIN && /linux/i.test(globalThis.navigator?.platform ?? ''); // as bridge.js decides; else macOS
 const nativePath = (p) => (IS_WIN ? p.replace(/\//g, '\\') : p); // for the shell (Explorer wants backslashes)
 const boot = { paths: null, info: null };
 let booted = null;
@@ -415,7 +416,7 @@ export const api = {
       'txiki.js': tjs.version,
       QuickJS: tjs.engine.versions.quickjs,
       libuv: tjs.engine.versions.uv,
-      ...(IS_WIN ? {} : { WebKitGTK: webkitVersion() }), // the page's user agent names a frozen WebKit version
+      ...(IS_LINUX ? { WebKitGTK: webkitVersion() } : {}), // the page's user agent names a frozen WebKit version
       ...w.versions,
     };
   },

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Build the macOS app: dev/build/TenuvahAxiom-<version>-macos-arm64.zip holding "Tenuvah Axiom.app" (Apple Silicon).
+# Run on a Mac (GitHub Actions: .github/workflows/release.yml), with TinyJS's macOS release in dev/tinyjs-0.78.0-macos:
+#   bash dev/macos/build-macos.sh
+# Same steps as dev/linux/build-linux.sh: a portable CPython (python-build-standalone, SHA-256 checked) plus the
+# app's packages, slimmed by dev/build/slim_runtime.py (which runs the helper selftest before and after). The runtime
+# goes into resources/ BEFORE `tinyjs build`, which puts resources inside the .app and code-signs the whole bundle
+# (ad-hoc: no Apple Developer ID, so Gatekeeper asks once; see README).
+# shortcut: Apple Silicon only (arm64), and not notarized; add an x86_64 build and notarization when someone needs them.
+set -euo pipefail
+DEV=$(cd "$(dirname "$0")/.." && pwd)
+APP=$(cd "$DEV/../app" && pwd)
+OUT=$DEV/build
+DL=$DEV/dl/macos
+TINY=$DEV/tinyjs-0.78.0-macos/tinyjs
+PY_TGZ=cpython-3.13.16+20261013-aarch64-apple-darwin-install_only_stripped.tar.gz
+PY_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.13.16%2B20261013-aarch64-apple-darwin-install_only_stripped.tar.gz
+PY_SHA=16a5332fb0dcb77f163fc8f8cbccd95be1644cc53e68e5d2a79f50afd6680a0e
+PKGS="numpy==2.5.4 scipy==1.18.1 sympy==1.14.0 mpmath==1.3.0 Pint==0.26.1 typing_extensions==4.16.0 platformdirs==4.13.0 flexparser==0.4 flexcache==0.3"
+
+cfg() { python3 -c "import json,sys; print(json.load(open('$APP/tinyjs.json'))['$1'])"; }
+VERSION=$(cfg version); TITLE=$(cfg title)
+WORK=$(mktemp -d /tmp/tenuvah-build.XXXXXX)
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$DL/wheels" "$OUT"
+
+# 1. Portable Python + the app's packages, trimmed, slimmed and checked
+if [ ! -f "$DL/$PY_TGZ" ]; then curl -fsSL -o "$DL/$PY_TGZ.part" "$PY_URL"; mv "$DL/$PY_TGZ.part" "$DL/$PY_TGZ"; fi
+echo "$PY_SHA  $DL/$PY_TGZ" | shasum -a 256 -c --quiet -
+tar -xzf "$DL/$PY_TGZ" -C "$WORK"          # -> $WORK/python
+PY="$WORK/python/bin/python3 -I"
+$PY -m pip download -q --only-binary=:all: --no-deps --disable-pip-version-check -d "$DL/wheels" $PKGS
+$PY -m pip install -q --no-index --find-links "$DL/wheels" --no-deps --no-compile --disable-pip-version-check $PKGS
+$PY -m pip uninstall -q -y pip
+LIB=$WORK/python/lib/python3.13
+rm -rf "$WORK/python/include" "$WORK/python/share" "$LIB"/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3,venv}
+rm -rf "$LIB"/config-3.13-* "$LIB"/lib-dynload/_tkinter* "$WORK"/python/lib/{libtcl,libtk,tcl,tk,itcl,thread}* 2>/dev/null || true
+find "$WORK/python/bin" -mindepth 1 ! -name 'python3*' ! -name python -delete
+find "$LIB/site-packages" -mindepth 2 -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +
+find "$WORK/python" -name __pycache__ -type d -prune -exec rm -rf {} +
+$PY -c 'import numpy, scipy, sympy, mpmath, pint, scipy.optimize, scipy.signal, scipy.integrate, scipy.linalg'
+$PY "$DEV/build/slim_runtime.py" "$WORK/python" "$APP/resources/python"
+
+# 2. A copy of app/ with the runtime in resources/, precompiled, then `tinyjs build` (bundles and signs it)
+rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/app/"
+mv "$WORK/python" "$WORK/app/resources/runtime"
+"$WORK/app/resources/runtime/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
+(cd "$WORK/app" && "$TINY" build --arch arm64)
+BUNDLE="$WORK/app/dist/$TITLE.app"
+[ -x "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" ] || { echo "the runtime is not inside $BUNDLE"; exit 1; }
+codesign --verify --deep --strict "$BUNDLE"
+# the packaged Python answers from inside the bundle (a foreign cwd, a bogus PYTHONPATH: it must ignore both)
+(cd "$WORK" && printf '{"id":1,"op":"evaluate","expr":"2+2"}\n' | PYTHONPATH=/nonexistent \
+  "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" -I -X utf8 "$BUNDLE/Contents/Resources/app/resources/python/calc_helper.py" --serve \
+  | tail -1 | grep -q '"numeric": "4"') || { echo "the bundled Python worker did not answer"; exit 1; }
+
+# 3. Zip the .app (ditto keeps symlinks, permissions and the signature)
+ZIP=$OUT/TenuvahAxiom-$VERSION-macos-arm64.zip
+rm -f "$ZIP.part"
+ditto -c -k --keepParent "$BUNDLE" "$ZIP.part" && mv "$ZIP.part" "$ZIP"
+echo "$ZIP: $(find "$BUNDLE" -type f | wc -l | tr -d ' ') files, $(du -sm "$BUNDLE" | cut -f1) MB unpacked, $(du -m "$ZIP" | cut -f1) MB"
+echo "SHA-256 $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"

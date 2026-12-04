@@ -1,0 +1,102 @@
+# Builds the portable Windows, Linux and macOS packages on GitHub's runners.
+#   Push a tag vX.Y.Z (matching "version" in app/tinyjs.json) -> all three build, then a GitHub release gets them.
+#   Run it by hand (Actions -> Build release -> Run workflow) -> they build and are kept as workflow artifacts only.
+# Every download is pinned by SHA-256 (TinyJS 0.78.0 from its GitHub release; the Python builds inside the scripts).
+# Each build runs the math engine's selftest on the slimmed runtime it ships (dev/build/slim_runtime.py).
+name: Build release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TINYJS_TAG: v0.78.0
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: A release tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(python3 -c "import json; print(json.load(open('app/tinyjs.json'))['version'])")
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME but app/tinyjs.json says $v"; exit 1; }
+
+  windows:
+    needs: check
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Dev venv (the packages the app ships)
+        shell: pwsh
+        run: |
+          python -m venv dev/venv
+          dev/venv/Scripts/python.exe -m pip install -q --disable-pip-version-check numpy==2.5.4 scipy==1.18.1 sympy==1.14.0 mpmath==1.3.0 pint==0.26.1
+      - name: TinyJS
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/tinyjs-windows-x86_64.zip"
+          gh release download $env:TINYJS_TAG --repo tarwin/tinyjsapp --pattern tinyjs-windows-x86_64.zip --output $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '068B067BE6394CC7F2FD2C7600123175839B12144FE324AEF7DF0E5FC14007F6') { throw 'TinyJS checksum mismatch' }
+          Expand-Archive $zip dev/tinyjs-0.78.0
+      - name: Build
+        shell: pwsh
+        run: pwsh -File dev/build.ps1 -NewRuntime
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dev/build/TenuvahAxiom-*-win-x64.zip, if-no-files-found: error, compression-level: 0 }
+
+  linux:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: TinyJS
+        run: |
+          f=$RUNNER_TEMP/tinyjs-linux-x86_64.tar.gz
+          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern tinyjs-linux-x86_64.tar.gz --output "$f"
+          echo "261c21e826d6fa45d4881e47129dba951298f0bd1612ce766701dec9613ed4c1  $f" | sha256sum -c -
+          mkdir -p dev/tinyjs-0.78.0-linux && tar -xzf "$f" -C dev/tinyjs-0.78.0-linux --strip-components=1
+      - name: Build
+        run: bash dev/linux/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dev/build/TenuvahAxiom-*-linux-x86_64.tar.gz, if-no-files-found: error, compression-level: 0 }
+
+  macos:
+    needs: check
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: TinyJS
+        run: |
+          f=$RUNNER_TEMP/tinyjs-macos-arm64.tar.gz
+          gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern tinyjs-macos-arm64.tar.gz --output "$f"
+          echo "1e009ccce77f7324d23962a202dd930cfef4c7690b8f669b342f78803d3a234d  $f" | shasum -a 256 -c -
+          mkdir -p dev/tinyjs-0.78.0-macos && tar -xzf "$f" -C dev/tinyjs-0.78.0-macos --strip-components=1
+      - name: Build
+        run: bash dev/macos/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dev/build/TenuvahAxiom-*-macos-arm64.zip, if-no-files-found: error, compression-level: 0 }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Publish
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Tenuvah Axiom ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --clobber
