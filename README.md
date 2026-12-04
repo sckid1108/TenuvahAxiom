@@ -195,7 +195,7 @@ and test result is written down there as it happened.
 Download the latest build from the [Releases page](https://github.com/sckid1108/TenuvahAxiom/releases/latest).
 Tenuvah Axiom is portable: there is no installer, and it needs no administrator rights.
 
-- **Windows 10/11 (64-bit):** unzip `TenuvahAxiom-<version>-win-x64.zip` anywhere, then run `Tenuvah Axiom.exe`.
+- **Windows 10/11 (64-bit):** unzip `TenuvahAxiom-<version>-win-x64.zip` (Intel/AMD) or `-win-arm64.zip` (Windows on ARM, built natively) anywhere, then run `Tenuvah Axiom.exe`.
   WebView2 is already part of Windows. The exe isn't code-signed yet, so Windows SmartScreen may ask you to confirm
   (More info → Run anyway).
 - **Linux x86_64:** untar `TenuvahAxiom-<version>-linux-x86_64.tar.gz` and run `TenuvahAxiom/tenuvah-axiom`.
