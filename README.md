@@ -10,7 +10,7 @@ and the unit sense of an engineer's notebook, in one small portable app that nev
 
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0b1220)
 ![License](https://img.shields.io/badge/license-MIT-22d3ee)
-[![Version](https://img.shields.io/badge/version-0.1.9-a78bfa)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.0-a78bfa)](CHANGELOG.md)
 ![Offline](https://img.shields.io/badge/network-none%20at%20runtime-f0abfc)
 
 <img src="dev/screenshots/skins/graph-3d.png" alt="Graphing mode: a 3D surface and a space curve, with the history panel" width="900">

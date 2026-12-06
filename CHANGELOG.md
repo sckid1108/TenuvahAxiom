@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Changed
 - Built on TinyJS 0.80.0.
 - The app's own Python scripts ship compiled (`.pyc` only), like the bundled Python runtime.
@@ -103,5 +105,6 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.0
 [0.1.9]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.1.9
