@@ -213,8 +213,8 @@ You need Windows with PowerShell 7 and Python 3.13. The Linux build also needs W
 
 1. Create the dev virtualenv in `dev/venv` with `numpy 2.5.4`, `scipy 1.18.1`, `sympy 1.14.0`, `mpmath 1.3.0` and
    `pint 0.26.1`.
-2. Put the [TinyJS 0.78.0](https://github.com/tarwin/tinyjsapp/releases/tag/v0.78.0) release in
-   `dev/tinyjs-0.78.0` (Windows), and in `dev/tinyjs-0.78.0-linux` for the Linux build.
+2. Put the [TinyJS 0.80.0](https://github.com/tarwin/tinyjsapp/releases/tag/v0.80.0) release in
+   `dev/tinyjs-0.80.0` (Windows), and in `dev/tinyjs-0.80.0-linux` for the Linux build.
 3. Then:
 
 ```powershell

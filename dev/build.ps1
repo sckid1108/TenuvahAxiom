@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $dev = $PSScriptRoot
 $app = (Resolve-Path (Join-Path $dev '..\app')).Path
 $out = Join-Path $dev 'build'
-$tiny = Join-Path $dev 'tinyjs-0.78.0\tinyjs.cmd'
+$tiny = Join-Path $dev 'tinyjs-0.80.0\tinyjs.cmd'
 $cfg = Get-Content (Join-Path $app 'tinyjs.json') -Raw | ConvertFrom-Json
 $product = $cfg.title  # "Tenuvah Axiom": folder and exe name
 if (-not $product -or -not $cfg.version -or -not $cfg.name) { throw 'tinyjs.json needs title, name and version' }  # (an empty title would make the stage folder dev\build itself)
@@ -43,7 +43,10 @@ if ($LASTEXITCODE -ge 8) { throw "copying the runtime failed (robocopy $LASTEXIT
 # the slim runtime doesn't pass (dev\build\slim_runtime.py; 220 MB / 5,385 files -> 146 MB / 1,117 files on 0.1.9).
 & (Join-Path $stage 'resources\runtime\python.exe') -I (Join-Path $out 'slim_runtime.py') (Join-Path $stage 'resources\runtime') (Join-Path $app 'resources\python')
 if ($LASTEXITCODE) { throw 'slimming the runtime failed' }
-& (Join-Path $stage 'resources\runtime\python.exe') -m compileall -q --invalidation-mode unchecked-hash (Join-Path $stage 'resources\python')
+# the app's own scripts ship compiled only too: calc_helper.pyc beside its siblings (-b), sources removed
+& (Join-Path $stage 'resources\runtime\python.exe') -I -m compileall -q -b --invalidation-mode unchecked-hash (Join-Path $stage 'resources\python')
+if ($LASTEXITCODE) { throw 'compiling the helper scripts failed' }
+Remove-Item (Join-Path $stage 'resources\python\*.py'), (Join-Path $stage 'resources\python\__pycache__') -Recurse -Force -ErrorAction SilentlyContinue
 @"
 $product $($cfg.version) — portable (Windows 10/11, 64-bit)
 
@@ -74,9 +77,10 @@ try {
     if ($LASTEXITCODE) { throw 'zip failed' }
     $entries = @(tar.exe -t -f $partial) | Where-Object { $_ -notmatch '/$' }
     if ($LASTEXITCODE) { throw 'zip unreadable' }
-    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.py"
+    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.pyc"
     $missing = $need | Where-Object { $entries -notcontains $_ }
     if ($missing) { throw "zip lacks $($missing -join ', ')" }
+    if ($entries -match '/resources/python/[^/]+\.py$') { throw 'zip holds Python source in resources/python' }
     if ($entries.Count -ne $files.Count) { throw "zip holds $($entries.Count) files, the staged folder $($files.Count)" }
     Move-Item -Force $partial $zip   # same folder, so a rename: the old ZIP is replaced only now
 } catch {

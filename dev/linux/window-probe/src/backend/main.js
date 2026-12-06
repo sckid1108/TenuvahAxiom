@@ -1,5 +1,5 @@
 // Linux window probe (Tenuvah Axiom's window code under GTK/WSLg), with the window state after each step.
-//   cd dev/linux/window-probe && ../../tinyjs-0.78.0-linux/tinyjs dev
+//   cd dev/linux/window-probe && ../../tinyjs-0.80.0-linux/tinyjs dev
 // "at once" steps: the resize right after the menu bar change, as main.js would do without chromeSettled — the
 // content size it lands on says whether GTK still drops it. "kill after exit" = main.js kill()'s try/catch.
 // Found with it (2026-10-20): a resize made in the same moment as a menu bar change is dropped (main.js

@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Built on TinyJS 0.80.0.
+- The app's own Python scripts ship compiled (`.pyc` only), like the bundled Python runtime.
+
 ## [0.1.9] - 2026-12-04
 
 ### Added

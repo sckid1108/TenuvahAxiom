@@ -18,7 +18,7 @@ status=0
 if [ "${1:-}" != --ui-only ]; then
   echo "== helper selftest (bundled Python)"
   (cd "$ROOT/elsewhere" && PYTHONPATH=/nonexistent/bogus "$APPDIR/resources/runtime/bin/python3" -I -X utf8 \
-    "$APPDIR/resources/python/calc_helper.py" --selftest 2>&1 | tail -3; exit "${PIPESTATUS[0]}") || status=1
+    "$APPDIR/resources/python/calc_helper.pyc" --selftest 2>&1 | tail -3; exit "${PIPESTATUS[0]}") || status=1
 fi
 
 echo "== UI self-test (packaged)"

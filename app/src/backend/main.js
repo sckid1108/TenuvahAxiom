@@ -29,8 +29,12 @@ async function pythonPath() {
   const bundled = boot.paths.resources + (IS_WIN ? '/runtime/python.exe' : '/runtime/bin/python3');
   const venv = boot.paths.resources + (IS_WIN ? '/../../dev/venv/Scripts/python.exe' : '/../../dev/venv/bin/python3');
   python = tjs.env.TENUVAH_PYTHON || (await tjs.stat(bundled).then(() => bundled, () => venv));
+  // the packages ship the helper compiled only (calc_helper.pyc beside its siblings); dev runs the source
+  const source = boot.paths.resources + '/python/calc_helper.py';
+  helper = await tjs.stat(source).then(() => source, () => source + 'c');
   return python;
 }
+let helper = null;
 const SELF_TEST = ['1', 'gallery'].includes(tjs.env.TENUVAH_SELFTEST);
 if (SELF_TEST) OPS.add('sleep'); // a calculation that takes a while, for the Stop button test (the helper allows it only under self-test too)
 const GALLERY = tjs.env.TENUVAH_SELFTEST === 'gallery';
@@ -110,7 +114,7 @@ function startWorker(app, startTimeout = START_TIMEOUT_MS) {
 // Requests go over the worker's stdin through one writer held for its life. (txiki 26.6.0 on Linux stalled after the
 // first stdin write, so the Linux builds up to 0.1.4 used a named pipe there; txiki 26.11.0 fixed it: dev/linux/stdin-probe.js.)
 function spawnWorker(app, w, exe, onReady) {
-  const child = app.spawnHidden([exe, '-I', '-X', 'utf8', '-u', boot.paths.resources + '/python/calc_helper.py', '--serve'], // -I: isolated (ignores PYTHON* variables and the user's site-packages)
+  const child = app.spawnHidden([exe, '-I', '-X', 'utf8', '-u', helper, '--serve'], // -I: isolated (ignores PYTHON* variables and the user's site-packages)
     { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' });
   w.child = child;
   if (w.gaveUp) { kill(child); return; }

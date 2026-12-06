@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the macOS app: dev/build/TenuvahAxiom-<version>-macos-<arm64|x86_64>.zip holding "Tenuvah Axiom.app", for the
 # architecture of the Mac it runs on (Apple Silicon or Intel; GitHub Actions: .github/workflows/release.yml runs both),
-# with TinyJS's macOS release for that architecture in dev/tinyjs-0.78.0-macos:
+# with TinyJS's macOS release for that architecture in dev/tinyjs-0.80.0-macos:
 #   bash dev/macos/build-macos.sh
 # Same steps as dev/linux/build-linux.sh: a portable CPython (python-build-standalone, SHA-256 checked) plus the
 # app's packages, slimmed by dev/build/slim_runtime.py (which runs the helper selftest before and after). The runtime
@@ -14,7 +14,7 @@ APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
 ARCH=$(uname -m)                           # arm64 | x86_64: the slim step runs the bundled Python, so build natively
 DL=$DEV/dl/macos-$ARCH
-TINY=$DEV/tinyjs-0.78.0-macos/tinyjs
+TINY=$DEV/tinyjs-0.80.0-macos/tinyjs
 case $ARCH in
   arm64)  PY_ARCH=aarch64; PY_SHA=16a5332fb0dcb77f163fc8f8cbccd95be1644cc53e68e5d2a79f50afd6680a0e ;;
   x86_64) PY_ARCH=x86_64;  PY_SHA=f507ae04eb7747cd97cb484e8c5d83936cbfc52d9b08a1f35c00b47c707b1ae1 ;;
@@ -49,7 +49,9 @@ $PY "$DEV/build/slim_runtime.py" "$WORK/python" "$APP/resources/python"
 
 # 2. A copy of app/, precompiled, `tinyjs build`, then the runtime into the .app and a fresh signature
 rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/app/"
-"$WORK/python/bin/python3" -I -m compileall -q --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
+# the app's own scripts ship compiled only too: calc_helper.pyc beside its siblings (-b), sources removed
+"$WORK/python/bin/python3" -I -m compileall -q -b --invalidation-mode unchecked-hash "$WORK/app/resources/python" >/dev/null
+rm -rf "$WORK"/app/resources/python/*.py "$WORK/app/resources/python/__pycache__"
 (cd "$WORK/app" && "$TINY" build --arch "$ARCH")
 BUNDLE="$WORK/app/dist/$TITLE.app"
 # tinyjs copies resources as data (no exec bits, no symlinks), so the runtime goes in afterwards, as on Linux;
@@ -60,7 +62,7 @@ codesign --force --deep --sign - "$BUNDLE"
 codesign --verify --deep --strict "$BUNDLE"
 # the packaged Python answers from inside the bundle (a foreign cwd, a bogus PYTHONPATH: it must ignore both)
 (cd "$WORK" && printf '{"id":1,"op":"evaluate","expr":"2+2"}\n' | PYTHONPATH=/nonexistent \
-  "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" -I -X utf8 "$BUNDLE/Contents/Resources/app/resources/python/calc_helper.py" --serve \
+  "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" -I -X utf8 "$BUNDLE/Contents/Resources/app/resources/python/calc_helper.pyc" --serve \
   | tail -1 | grep -q '"numeric": "4"') || { echo "the bundled Python worker did not answer"; exit 1; }
 
 # 3. Zip the .app (ditto keeps symlinks, permissions and the signature)
