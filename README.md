@@ -251,3 +251,6 @@ Each bundled library keeps its own licence.
 ## License
 
 [MIT](LICENSE) © 2026 Tenuvah Designs
+---
+[![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/default-orange.png)](https://buymeacoffee.com)
+
