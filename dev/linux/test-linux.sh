@@ -47,5 +47,6 @@ EOF
 status=$((status + $?))
 grep -E 'ERROR|rror' "$DEV/last-run-linux.log" | head -10
 echo "files before $before, after $(find "$APPDIR" -type f | wc -l)"
-echo "data dirs created:"; (cd "$ROOT/home" && find . -maxdepth 3 -type d | grep -i tenuvah)
+echo "data dirs created in HOME (portable: should be none):"; (cd "$ROOT/home" && find . -maxdepth 3 | grep -i tenuvah)
+echo "portable data folder beside the app:"; ls -A "$DIR/TenuvahAxiom-data"
 exit $status   # 0 only when the helper selftest and every UI check passed
