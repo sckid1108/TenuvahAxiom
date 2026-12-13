@@ -4,7 +4,7 @@
   "title": "Tenuvah Axiom",
   "size": "1280x720",
   "id": "local.tenuvah.axiom",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minTinyjsVersion": "0.82.0",
   "icon": "icon.png",
   "portable": true,
