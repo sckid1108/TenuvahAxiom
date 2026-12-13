@@ -5,7 +5,8 @@
   "size": "1280x720",
   "id": "local.tenuvah.axiom",
   "version": "0.2.0",
-  "minTinyjsVersion": "0.80.0",
+  "minTinyjsVersion": "0.82.0",
   "icon": "icon.png",
-  "linux": { "windowPlacement": true }
+  "portable": true,
+  "linux": { "windowPlacement": true, "portable": "TenuvahAxiom-data" }
 }

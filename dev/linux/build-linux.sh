@@ -10,7 +10,7 @@ set -euo pipefail
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
-TINY=$DEV/tinyjs-0.80.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.80.0 for this CPU, SHA-256 checked (dev/dl/tinyjs-0.80.0)
+TINY=$DEV/tinyjs-0.82.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.82.0 for this CPU, SHA-256 checked (dev/dl/tinyjs-0.82.0)
 # Same Python and packages as the Windows ZIP (dev/build/make_runtime.py lists them from the dev venv).
 # The "stripped" build: no debug symbols (binutils 2.42's strip corrupts these binaries, so don't strip them here).
 # x86_64 or ARM64 follows the machine it runs on (the slim step runs the bundled Python's selftest, so build natively).
@@ -67,13 +67,12 @@ cat > "$STAGE/README.txt" <<EOF
 $TITLE $VERSION — portable (Linux $ARCH)
 
 Run:      ./$NAME   (from this folder, or double-click it in a file manager). No installation, no root.
-          The first run adds "$TITLE" to your applications menu.
-Move:     move or copy the whole $PRODUCT folder anywhere.
-Update:   delete this folder and untar the new version. Your settings, variables, memory and history are
-          kept in ~/.local/share/$(cfg id) and carry over (caches in ~/.cache/$(cfg id),
-          logs in ~/.local/state/$(cfg id)). Run the new copy once so the menu entry points at it.
-Remove:   delete this folder, ~/.local/share/applications/$(cfg id).desktop, and the three folders above
-          to remove your data too.
+Data:     everything the app saves (settings, history, memory, variables, crash logs, caches, its
+          browser profile) goes into $PRODUCT-data/ beside this folder; nothing goes into your home
+          folder, and no menu entry is added. Keep the two folders together.
+Move:     move both folders anywhere (together).
+Update:   untar the new version next to $PRODUCT-data/ (or copy that folder beside it).
+Remove:   delete both folders.
 Needs:    glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+) and two system libraries, WebKitGTK 4.1 and
           Ayatana AppIndicator 3 (most desktop installs have both). Debian/Ubuntu:
             sudo apt install libwebkit2gtk-4.1-0 libayatana-appindicator3-1
@@ -89,6 +88,13 @@ EOF
 
 # 4. tar.gz
 TGZ=$OUT/$PRODUCT-$VERSION-linux-$ARCH.tar.gz
-tar -czf "$TGZ.part" -C "$WORK" "$PRODUCT" && mv "$TGZ.part" "$TGZ"   # an interrupted build never leaves a truncated archive under the final name
+# "portable" (tinyjs.json linux block): the data folder beside the app's folder switches it on, so it ships too
+mkdir -p "$WORK/$PRODUCT-data"
+cat > "$WORK/$PRODUCT-data/README.txt" <<EOF
+Tenuvah Axiom keeps everything it saves in this folder: settings, history, memory, variables,
+crash logs and its browser profile. Keep it with the app; copy it to a new version's folder to keep
+your data. Without this folder the app falls back to the usual per-user location.
+EOF
+tar -czf "$TGZ.part" -C "$WORK" "$PRODUCT" "$PRODUCT-data" && mv "$TGZ.part" "$TGZ"   # an interrupted build never leaves a truncated archive under the final name
 echo "$TGZ: $(find "$STAGE" -type f | wc -l) files, $(du -sm "$STAGE" | cut -f1) MB unpacked, $(du -m "$TGZ" | cut -f1) MB"
 echo "SHA-256 $(sha256sum "$TGZ" | cut -d' ' -f1)"

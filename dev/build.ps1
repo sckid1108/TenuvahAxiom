@@ -1,6 +1,6 @@
 # Build the portable ZIP: dev\build\TenuvahAxiom-<version>-win-<x64|arm64>.zip (x64 or ARM64: the dev venv's Python decides)
-# Unzip anywhere and run "Tenuvah Axiom\Tenuvah Axiom.exe": no installer, no admin, nothing outside the folder
-# except the user's data in %APPDATA%\local.tenuvah.axiom. Needs WebView2 (built into Windows 10/11).
+# Unzip anywhere and run "Tenuvah Axiom\Tenuvah Axiom.exe": no installer, no admin, nothing outside the folder:
+# "portable" (tinyjs.json) keeps the user's data in "Tenuvah Axiom\data\". Needs WebView2 (built into Windows 10/11).
 #   pwsh -File dev\build.ps1              # reuse dev\build\runtime if present
 #   pwsh -File dev\build.ps1 -NewRuntime  # rebuild the bundled Python first
 param([switch]$NewRuntime)
@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $dev = $PSScriptRoot
 $app = (Resolve-Path (Join-Path $dev '..\app')).Path
 $out = Join-Path $dev 'build'
-$tiny = Join-Path $dev 'tinyjs-0.80.0\tinyjs.cmd'
+$tiny = Join-Path $dev 'tinyjs-0.82.0\tinyjs.cmd'
 $cfg = Get-Content (Join-Path $app 'tinyjs.json') -Raw | ConvertFrom-Json
 $product = $cfg.title  # "Tenuvah Axiom": folder and exe name
 if (-not $product -or -not $cfg.version -or -not $cfg.name) { throw 'tinyjs.json needs title, name and version' }  # (an empty title would make the stage folder dev\build itself)
@@ -51,10 +51,11 @@ Remove-Item (Join-Path $stage 'resources\python\*.py'), (Join-Path $stage 'resou
 $product $($cfg.version) — portable (Windows 10/11, 64-bit)
 
 Run:      double-click "$product.exe". No installation, no administrator rights.
+Data:     everything the app saves (settings, history, memory, variables, crash logs, its browser
+          profile) stays in the data folder here. Nothing is written to %APPDATA% or the registry.
 Move:     move or copy the whole "$product" folder anywhere (Desktop, USB stick, C:\Tools).
-Update:   delete this folder and unzip the new version. Your settings, variables, memory and
-          history are kept in %APPDATA%\$($cfg.id) and carry over.
-Remove:   delete this folder (and %APPDATA%\$($cfg.id) to remove your data too).
+Update:   unzip the new version, then copy this folder's data folder into it.
+Remove:   delete this folder.
 Needs:    Microsoft Edge WebView2 Runtime (built into Windows 10 and 11).
 
 Bundled:  Python $((& (Join-Path $stage 'resources\runtime\python.exe') -c "import sys; print(sys.version.split()[0])")) with NumPy, SciPy, SymPy, mpmath and Pint
@@ -64,6 +65,14 @@ Bundled:  Python $((& (Join-Path $stage 'resources\runtime\python.exe') -c "impo
 Help:     F1 (Help > User manual) explains every mode and lists every function (sums and products,
           piecewise functions, |x|, vector calculus, units, matrices...) with Try-it examples.
 "@ | Set-Content (Join-Path $stage 'README.txt') -Encoding utf8
+# "portable": the app keeps its data in data\ only if that folder exists, so the ZIP carries it (with a note,
+# so no unzip tool drops it as empty)
+New-Item -ItemType Directory (Join-Path $stage 'data') | Out-Null
+@"
+Tenuvah Axiom keeps everything it saves in this folder: settings, history, memory, variables,
+crash logs and its browser profile. Keep it with the app; copy it to a new version's folder to keep
+your data. Without this folder the app falls back to the usual per-user location.
+"@ | Set-Content (Join-Path $stage 'data\README.txt') -Encoding utf8
 
 # 4. ZIP (Windows' built-in bsdtar: fast, keeps file times). Written beside the old one and checked before it replaces
 #    it, so a failed or interrupted run leaves the last good ZIP as it was (review 2026-12-02 #20). The temporary
@@ -77,7 +86,7 @@ try {
     if ($LASTEXITCODE) { throw 'zip failed' }
     $entries = @(tar.exe -t -f $partial) | Where-Object { $_ -notmatch '/$' }
     if ($LASTEXITCODE) { throw 'zip unreadable' }
-    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.pyc"
+    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.pyc", "$product/data/README.txt"
     $missing = $need | Where-Object { $entries -notcontains $_ }
     if ($missing) { throw "zip lacks $($missing -join ', ')" }
     if ($entries -match '/resources/python/[^/]+\.py$') { throw 'zip holds Python source in resources/python' }

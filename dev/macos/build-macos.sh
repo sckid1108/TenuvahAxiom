@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the macOS app: dev/build/TenuvahAxiom-<version>-macos-<arm64|x86_64>.zip holding "Tenuvah Axiom.app", for the
 # architecture of the Mac it runs on (Apple Silicon or Intel; GitHub Actions: .github/workflows/release.yml runs both),
-# with TinyJS's macOS release for that architecture in dev/tinyjs-0.80.0-macos:
+# with TinyJS's macOS release for that architecture in dev/tinyjs-0.82.0-macos:
 #   bash dev/macos/build-macos.sh
 # Same steps as dev/linux/build-linux.sh: a portable CPython (python-build-standalone, SHA-256 checked) plus the
 # app's packages, slimmed by dev/build/slim_runtime.py (which runs the helper selftest before and after). The runtime
@@ -14,7 +14,7 @@ APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
 ARCH=$(uname -m)                           # arm64 | x86_64: the slim step runs the bundled Python, so build natively
 DL=$DEV/dl/macos-$ARCH
-TINY=$DEV/tinyjs-0.80.0-macos/tinyjs
+TINY=$DEV/tinyjs-0.82.0-macos/tinyjs
 case $ARCH in
   arm64)  PY_ARCH=aarch64; PY_SHA=16a5332fb0dcb77f163fc8f8cbccd95be1644cc53e68e5d2a79f50afd6680a0e ;;
   x86_64) PY_ARCH=x86_64;  PY_SHA=f507ae04eb7747cd97cb484e8c5d83936cbfc52d9b08a1f35c00b47c707b1ae1 ;;
@@ -65,9 +65,18 @@ codesign --verify --deep --strict "$BUNDLE"
   "$BUNDLE/Contents/Resources/app/resources/runtime/bin/python3" -I -X utf8 "$BUNDLE/Contents/Resources/app/resources/python/calc_helper.pyc" --serve \
   | tail -1 | grep -q '"numeric": "4"') || { echo "the bundled Python worker did not answer"; exit 1; }
 
-# 3. Zip the .app (ditto keeps symlinks, permissions and the signature)
+# 3. Zip the .app and, beside it, the "portable" data folder that switches portable mode on (tinyjs.json)
+#    (ditto keeps symlinks, permissions and the signature)
+SHIP=$WORK/ship
+rm -rf "$SHIP" && mkdir -p "$SHIP/$TITLE Data"
+ditto "$BUNDLE" "$SHIP/$TITLE.app"
+cat > "$SHIP/$TITLE Data/README.txt" <<EOF
+Tenuvah Axiom keeps everything it saves in this folder: settings, history, memory, variables,
+crash logs and its browser profile. Keep it with the app; copy it to a new version's folder to keep
+your data. Without this folder the app falls back to the usual per-user location.
+EOF
 ZIP=$OUT/TenuvahAxiom-$VERSION-macos-$ARCH.zip
 rm -f "$ZIP.part"
-ditto -c -k --keepParent "$BUNDLE" "$ZIP.part" && mv "$ZIP.part" "$ZIP"
+ditto -c -k "$SHIP" "$ZIP.part" && mv "$ZIP.part" "$ZIP"
 echo "$ZIP: $(find "$BUNDLE" -type f | wc -l | tr -d ' ') files, $(du -sm "$BUNDLE" | cut -f1) MB unpacked, $(du -m "$ZIP" | cut -f1) MB"
 echo "SHA-256 $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"

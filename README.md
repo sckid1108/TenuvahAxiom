@@ -204,8 +204,11 @@ Tenuvah Axiom is portable: there is no installer, and it needs no administrator 
   isn't notarized by Apple, so the first time macOS blocks it: open System Settings → Privacy & Security and click
   **Open Anyway**. The Mac build is made by GitHub Actions and hasn't been tried on a real Mac yet.
 
-Your settings, history, memory and variables live in your user profile, so they carry over when you replace the
-folder with a newer version.
+Everything the app saves (settings, history, memory, variables, crash logs, its browser profile) stays next to
+the app, not in your user profile: in `Tenuvah Axiom\data\` on Windows, in `TenuvahAxiom-data/` beside the
+`TenuvahAxiom/` folder on Linux, and in `Tenuvah Axiom Data` beside `Tenuvah Axiom.app` on macOS. Keep that folder
+with the app, and copy it next to a newer version to keep your data. Without it, the app falls back to the usual
+per-user folder.
 
 ### Build from source
 
@@ -213,8 +216,8 @@ You need Windows with PowerShell 7 and Python 3.13. The Linux build also needs W
 
 1. Create the dev virtualenv in `dev/venv` with `numpy 2.5.4`, `scipy 1.18.1`, `sympy 1.14.0`, `mpmath 1.3.0` and
    `pint 0.26.1`.
-2. Put the [TinyJS 0.80.0](https://github.com/tarwin/tinyjsapp/releases/tag/v0.80.0) release in
-   `dev/tinyjs-0.80.0` (Windows), and in `dev/tinyjs-0.80.0-linux` for the Linux build.
+2. Put the [TinyJS 0.82.0](https://github.com/tarwin/tinyjsapp/releases/tag/v0.82.0) release in
+   `dev/tinyjs-0.82.0` (Windows), and in `dev/tinyjs-0.82.0-linux` for the Linux build.
 3. Then:
 
 ```powershell

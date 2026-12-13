@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Built on TinyJS 0.82.0.
+- Fully portable: everything the app saves (settings, history, memory, variables, crash logs, its browser
+  profile and caches) stays in a data folder that ships with it: `Tenuvah Axiom\data\` on Windows,
+  `TenuvahAxiom-data/` beside the app folder on Linux, `Tenuvah Axiom Data` beside the app on macOS. Nothing goes
+  into `%APPDATA%`, `~/.local/share` or `~/Library`, and Linux no longer adds an applications-menu entry.
+  Data from earlier versions stays where it was and isn't moved over.
+
 ## [0.2.0] - 2026-12-05
 
 ### Changed
