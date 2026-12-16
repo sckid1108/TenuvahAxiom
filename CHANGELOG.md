@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A **Sponsor** button on the GitHub repository (`.github/FUNDING.yml`): GitHub Sponsors and Buy Me a Coffee.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed
