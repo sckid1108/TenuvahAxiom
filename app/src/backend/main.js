@@ -589,7 +589,8 @@ export const api = {
   },
 };
 // Every handler waits for init()'s boot (paths, info): TinyJS 0.58 doesn't await init() before serving calls.
-for (const [name, fn] of Object.entries(api)) api[name] = async (...args) => { await booted; return fn(...args); };
+let pageCallAt = 0; // last call from any page: proof a page is alive after a crash recovery (onNavigate)
+for (const [name, fn] of Object.entries(api)) api[name] = async (...args) => { pageCallAt = Date.now(); await booted; return fn(...args); };
 
 // Tools lists the hamburger's modes (same order, names and Alt keys as shell.js MODES; the self-test compares them).
 const MODE_MENU = [['standard', 'Standard'], ['scientific', 'Scientific'], ['graphing', 'Graphing'], ['programmer', 'Programmer'],
@@ -618,6 +619,41 @@ export function init(app) {
     restoreWindow(app).catch((e) => console.log('window restore failed:', e?.message ?? e));
     app.store.get('manualWindow').then((m) => m?.open && openManualWindow(app)).catch((e) => console.log('manual reopen failed:', e?.message ?? e));
   }
+}
+
+// The page's WebView2/WebKit process died: a crash, or an Evergreen WebView2 update replacing the runtime under us.
+// TinyJS reports WebView2's ProcessFailed here (its launcher owns the controller, so the controller's Close,
+// BrowserProcessExited and creation retries are TinyJS's to do). A dead renderer: load the page again. A dead
+// browser process (WebView2 left the window black in testing): no page answers, so the packaged app relaunches
+// itself the way TinyJS's updater does. One attempt per 30 s, so a page that dies while loading can't loop.
+let recoveredAt = 0;
+export function onNavigate(info, app) {
+  if (info?.kind !== 'crash') return;
+  console.log('page process failed:', JSON.stringify(info));
+  const at = Date.now();
+  if (at - recoveredAt < 30_000) return console.log('already recovering');
+  recoveredAt = at;
+  if (info.window === 'manual') {
+    try { app.window('manual').close(); } catch {}
+    openManualWindow(app).catch((e) => console.log('manual reopen failed:', e?.message ?? e));
+  } else app.reload().catch((e) => console.log('reload failed:', e?.message ?? e));
+  setTimeout(() => { if (pageCallAt < at) relaunch(app); }, 8000); // every page calls the backend as it loads
+}
+
+// Start a fresh copy and quit: `--tinyjs-relaunched` makes the new one wait for this one's single-instance lock
+// (TinyJS runtime/update.js relaunch). On Windows a tjs.spawn child dies with us, so launcher --spawn detaches it,
+// and we wait for it to finish: quitting at once killed it before the new copy started (tested on a built app).
+async function relaunch(app) {
+  const exe = tjs.exePath, dir = exe.replace(/[\\/][^\\/]*$/, '');
+  if (/^tjs(\.exe)?$/i.test(exe.slice(dir.length + 1))) return console.log('no page after the reload; dev runs cannot relaunch');
+  console.log('no page after the reload: relaunching');
+  try {
+    const p = tjs.spawn(IS_WIN ? [dir + '\\launcher.exe', '--spawn', exe, '--tinyjs-relaunched'] : [exe, '--tinyjs-relaunched'],
+      { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
+    if (IS_WIN) await p.wait();
+    else await new Promise((r) => setTimeout(r, 250)); // Linux: the new copy is our child; give it time to start
+  } catch (e) { return console.log('relaunch failed:', e?.message ?? e); }
+  app.quit();
 }
 
 export function onWindowState(info) {

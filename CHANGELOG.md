@@ -8,6 +8,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 - A **Sponsor** button on the GitHub repository (`.github/FUNDING.yml`): GitHub Sponsors and Buy Me a Coffee.
 
+### Fixed
+- The app recovers when its WebView2 process dies, which happens normally when Windows updates the Evergreen
+  WebView2 runtime. Before, the window stayed blank or black. If the page's process dies, the page loads again; if
+  WebView2's browser process dies, the app restarts itself.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed
