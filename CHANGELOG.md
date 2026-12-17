@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-16
+
 ### Added
 - A **Sponsor** button on the GitHub repository (`.github/FUNDING.yml`): GitHub Sponsors and Buy Me a Coffee.
 
@@ -123,7 +125,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.2
 [0.2.1]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.1
 [0.2.0]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.0
 [0.1.9]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.1.9
