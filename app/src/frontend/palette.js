@@ -91,7 +91,8 @@ const Palette = (() => {
     { id: 'constants', label: 'Constants', wide: true, buttons: () => [
       ins('π', 'Pi, 3.14159…', 'pi', '\\pi'), ins('e', "Euler's number", 'e'), ins('i', 'Imaginary unit', 'i'), ins('∞', 'Infinity', 'inf', '\\infty'),
       ...constantButtons(constantRows())],
-      note: () => (constantButtons(constantRows()).length ? '' : 'Physical constants unavailable right now (see the Constants mode)') },
+      note: () => (constantButtons(constantRows()).length ? '' : 'Physical constants unavailable right now (see the Constants mode)'),
+      load: () => (typeof Constants === 'undefined' ? null : Constants.ready) }, // the table loads on first use
     { id: 'units', label: 'Units', wide: true, buttons: [
       ...['V', 'mV', 'kV', 'A', 'mA', 'µA', 'Ω', 'kΩ', 'MΩ', 'W', 'mW', 'kW', 'Hz', 'kHz', 'MHz', 'GHz', 'F', 'µF', 'nF', 'pF', 'H', 'mH', 'µH',
         's', 'ms', 'µs', 'm', 'mm', 'km', 'g', 'kg', 'J', 'kJ', 'N', 'Pa', 'kPa', 'K', 'mol', 'rad', 'deg'].map(unit),
@@ -129,7 +130,7 @@ const Palette = (() => {
       if (b.act === 'left' || b.act === 'right') return mi.move(b.act === 'left' ? -1 : 1);
       return onEnter();
     }
-    function select(id, remember = true) {
+    function select(id, remember = true, loaded = false) {
       const tab = tabs.find((t) => t.id === id) ?? tabs.find((t) => t.id === 'basics');
       current = tab.id;
       for (const b of strip.children) b.setAttribute('aria-selected', String(b.dataset.tab === tab.id));
@@ -143,6 +144,7 @@ const Palette = (() => {
       }));
       const note = tab.note?.();
       if (note) grid.append(h('p', { className: 'pa-empty', textContent: note }));
+      if (note && !loaded) tab.load?.()?.then(() => { if (current === tab.id) select(tab.id, false, true); }, () => {}); // once: no loop if still empty
       if (remember && storeKey) { saved = { ...saved, [storeKey]: tab.id }; tiny.store.set('paletteTab', saved); }
     }
     strip.replaceChildren(...tabs.map((t) => {

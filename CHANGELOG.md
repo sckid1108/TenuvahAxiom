@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 - Built on TinyJS 0.83.1. Quitting now closes WebView2 cleanly, so no `msedgewebview2.exe` processes stay behind
   holding the app's data folder, and a minimized window stops rendering in the background.
+- The math engine is ready sooner after start (about 0.6 s instead of 0.9 s here), and the first calculation no
+  longer waits behind the Conversion, Constants and Physics lists. Units and physical constants now load the first
+  time they're used: the first calculation with a unit, or opening one of those modes, takes up to half a second
+  longer once.
 
 ## [0.2.2] - 2026-12-16
 

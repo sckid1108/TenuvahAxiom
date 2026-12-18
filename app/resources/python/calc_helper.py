@@ -8,6 +8,7 @@ per request. Exits on stdin EOF (the app closed). Nothing else may print to stdo
 Common request fields: bits (32|64|128), notation, complexForm, angle, vars [{name, value}], ans.
 Results print in calculator syntax (i, e, ln, ^) so they can be typed back in (ans, memory).
 """
+import importlib
 import json
 import os
 import platform
@@ -21,17 +22,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mpmath
 import numpy as np
-import pint
 import scipy
 import sympy as sp
+from importlib.metadata import version
 
 import graphing
 import graphmatrix
-import physics
 import symbolic
 import numfmt
 import quantity
-import units
 import xlsx
 from mathparse import GREEK, CalcError, bigop_value, bracket, check_name, context, exactify, latex, show, with_units
 
@@ -131,8 +130,14 @@ def op_check_vars(req):
     return {"previews": out}
 
 
+def later(module, op):
+    """units and physics load Pint and SciPy's CODATA table, ~40% of the start-up: imported on their first request."""
+    return lambda req: getattr(importlib.import_module(module), op)(req)
+
+
 OPS = {"evaluate": op_evaluate, "checkVar": op_check_var, "checkVars": op_check_vars, "graph": graphing.op_graph, "symbolic": symbolic.op_symbolic,
-       "convert": units.op_convert, "constants": units.op_constants, "physics": physics.op_physics, "xlsx": xlsx.op_xlsx}
+       "convert": later("units", "op_convert"), "constants": later("units", "op_constants"), "physics": later("physics", "op_physics"),
+       "xlsx": xlsx.op_xlsx}
 if os.environ.get("TENUVAH_SELFTEST") in ("1", "gallery"):  # a calculation that takes a while, for the Stop button test
     import time
     OPS["sleep"] = lambda req: time.sleep(min(float(req.get("seconds", 1)), 30)) or {"slept": True}
@@ -162,7 +167,7 @@ def handle(req):
         return {"id": rid, "ok": False, "error": error_message(e, rid)}
 
 
-HEAVY = ("scipy.optimize", "scipy.signal", "scipy.stats", "scipy.integrate", "scipy.sparse.csgraph")
+HEAVY = ("scipy.optimize", "scipy.signal", "scipy.stats", "scipy.integrate", "scipy.sparse.csgraph", "scipy.constants", "pint", "units", "physics")
 
 
 def startup_is_light():
@@ -316,6 +321,8 @@ def selftest():
     assert err(op="evaluate", expr="pi.evalf(50)") == "Invalid input" and ev("2.5x + .5x")["exact"] == "3*x"   # no attribute access
     assert ev("sin 30 deg", angle="deg")["numeric"] == "0.5" and ev("sqrt 16")["numeric"] == "4"
     quantity.selftest()
+    import physics
+    import units
     units.selftest()
     physics.selftest()
     xlsx.selftest()
@@ -326,7 +333,7 @@ def selftest():
 
 def versions():
     return {"Python": platform.python_version(), "NumPy": np.__version__, "SciPy": scipy.__version__,
-            "SymPy": sp.__version__, "mpmath": mpmath.__version__, "Pint": pint.__version__}
+            "SymPy": sp.__version__, "mpmath": mpmath.__version__, "Pint": version("pint")}  # not pint.__version__: Pint loads on first use
 
 
 def serve():

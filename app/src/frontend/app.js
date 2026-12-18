@@ -139,12 +139,13 @@ function finishSplash() {
   tiny.api.call('workerReady').catch(() => {}).finally(() => { note.hidden = true; });
 }
 
-// A mode's list from Python (Conversion's units, Constants, Physics' formulas) loads in the background: the calculator
-// never waits for Python to show (user report: the splash sometimes stuck at "Restoring your settings…"). Until it
-// arrives the mode says it's loading; a failed load says why and retries when the mode is shown again.
-// Returns load(): the current attempt (a new one after a failure), resolved once loaded.
+// A mode's list from Python (Conversion's units, Constants, Physics' formulas) loads on first use — the mode shown, or
+// its list asked for — never at start: the calculator never waits for Python to show (user report: the splash sometimes
+// stuck at "Restoring your settings…"), and the first calculation doesn't queue behind Pint and SciPy's constants
+// loading (2026-12-17). Until it arrives the mode says it's loading; a failed load says why and retries when the mode
+// is shown again. Returns load(): the current attempt (a new one after a failure), resolved once loaded.
 function pythonData(section, fetch) {
-  const note = h('p', { className: 'py-loading', role: 'status', textContent: 'Loading… (the math engine is starting)' });
+  const note = h('p', { className: 'py-loading', role: 'status', textContent: 'Loading…' });
   section.prepend(note);
   let attempt = null, loaded = false;
   const load = () => {
@@ -156,8 +157,7 @@ function pythonData(section, fetch) {
     });
     return attempt;
   };
-  load().catch(() => {}); // start now; the mode's onShow calls load() again after a failure
-  return load;
+  return load; // the mode's onShow calls it (again after a failure)
 }
 
 // Self-test / gallery hook (backend decides; see dev\run.ps1 -SelfTest / -Gallery).

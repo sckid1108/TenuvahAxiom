@@ -147,17 +147,17 @@ const Physics = (() => {
     renderList();
     open(byId(saved?.id) ? saved.id : catalog.formulas[0].id);
   }));
-  const ready = load();
 
   return {
-    section, ready, open, solve,
+    section, get ready() { return load(); }, open, solve, // loads on first show or ask (physics.py brings Pint and SciPy's constants)
     get catalog() { return catalog; }, get formula() { return formula; },
     setValue(name, text) { inputs[formula.id][name] = text; const el = card.querySelector(`[data-var="${name}"]`); if (el) el.value = text; },
     setUnknown(name) { unknown = name; renderCard(); },
     search(text) { search.value = text; renderList(); },
     current: () => current,
     insert: (text) => { if (lastInput && !lastInput.disabled && card.contains(lastInput)) { lastInput.value = text; lastInput.dispatchEvent(new Event('input')); } },
-    recall(entry) {
+    async recall(entry) {
+      try { await load(); } catch { return; } // the mode says why the list didn't load
       open(entry.id, { unknown: entry.unknown, values: entry.values });
       // (the formula may be gone from the library, or the list not loaded yet: then there is nothing to solve —
       // it used to solve whatever formula was showing and record that under this entry)

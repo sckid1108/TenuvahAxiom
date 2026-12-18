@@ -106,15 +106,18 @@ const Conversion = (() => {
     restore(saved);
     return update();
   }));
-  const ready = load();
+  // The list loads when the mode is first shown or asked for (ready, set, recall), not at start: units.py loads Pint
+  // and SciPy's constants, and the first calculation shouldn't wait behind that.
 
   return {
-    section, ready, convertTyped,
-    set(cat, f, t, v) { lastUsed = 'category'; category.value = cat; fillUnits({ cvFrom: f, cvTo: t }); value.value = String(v); return update(); },
+    section, get ready() { return load(); }, convertTyped,
+    async set(cat, f, t, v) { await load(); lastUsed = 'category'; category.value = cat; fillUnits({ cvFrom: f, cvTo: t }); value.value = String(v); return update(); },
     current: () => (lastUsed === 'typed' ? typedCurrent : current),
     insert: (text) => { lastUsed = 'category'; value.value = text; update(); },
-    recall(entry) {
-      if (entry.typed) { lastUsed = 'typed'; typed.value = entry.typed; convertTyped(); } else { lastUsed = 'category'; restore(entry.state); update(); }
+    async recall(entry) {
+      if (entry.typed) { lastUsed = 'typed'; typed.value = entry.typed; convertTyped(); return; }
+      try { await load(); } catch { return; } // the mode says why the list didn't load
+      lastUsed = 'category'; restore(entry.state); update();
     },
     onShow: () => { load().catch(() => {}); value.focus(); }, // retries a list that failed to load
   };
@@ -179,10 +182,9 @@ const Constants = (() => {
   search.addEventListener('input', render);
   renderChips();
   const load = pythonData(section, () => compute({ op: 'constants', expr: '' }).then((r) => { rows = r.constants; source = r.source; render(); }));
-  const ready = load();
 
   return {
-    section, ready, addVariable,
+    section, get ready() { return load(); }, addVariable, // loads on first show or ask, like Conversion's list
     get rows() { return rows; },
     search(text) { search.value = text; render(); },
     setShow(id) { show = id; renderChips(); render(); },

@@ -1111,8 +1111,9 @@
     $('cvText').value = '3 m to s'; await CV.convertTyped();
     check('incompatible units message', cvSec.querySelector('.cv-typed').textContent === "Can't convert m to s", cvSec.querySelector('.cv-typed').textContent);
     check('… and a failed conversion leaves nothing for memory', CV.current() === null, JSON.stringify(CV.current()));
-    Shell.recall(Panel.history[1]); await idle();
-    check('history recall restores a conversion', $('cvFrom').value === 'meter' && $('cvValue').value === '3' && $('cvResult').textContent === '9.84251968503937');
+    Shell.recall(Panel.history[1]); // waits for the mode's list first (it loads on first use)
+    check('history recall restores a conversion', await until(() => $('cvFrom').value === 'meter' && $('cvValue').value === '3' && $('cvResult').textContent === '9.84251968503937'),
+      `${$('cvFrom').value} ${$('cvValue').value} ${$('cvResult').textContent}`);
 
     Shell.setMode('constants');
     const ctRows = () => [...Constants.section.querySelectorAll('.ct-table tbody tr')];
