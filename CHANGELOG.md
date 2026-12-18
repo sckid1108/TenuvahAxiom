@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-17
+
 ### Changed
 - Built on TinyJS 0.83.1. Quitting now closes WebView2 cleanly, so no `msedgewebview2.exe` processes stay behind
   holding the app's data folder, and a minimized window stops rendering in the background.
@@ -133,7 +135,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.3
 [0.2.2]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.2
 [0.2.1]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.1
 [0.2.0]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.0
