@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Built on TinyJS 0.83.1. Quitting now closes WebView2 cleanly, so no `msedgewebview2.exe` processes stay behind
+  holding the app's data folder, and a minimized window stops rendering in the background.
+
 ## [0.2.2] - 2026-12-16
 
 ### Added

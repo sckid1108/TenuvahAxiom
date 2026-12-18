@@ -622,9 +622,9 @@ export function init(app) {
 }
 
 // The page's WebView2/WebKit process died: a crash, or an Evergreen WebView2 update replacing the runtime under us.
-// TinyJS reports WebView2's ProcessFailed here (its launcher owns the controller, so the controller's Close,
-// BrowserProcessExited and creation retries are TinyJS's to do). A dead renderer: load the page again. A dead
-// browser process (WebView2 left the window black in testing): no page answers, so the packaged app relaunches
+// TinyJS (0.83+) reports only the page's own process dying as 'crash' and closes WebView2 on quit; its launcher owns
+// the controller, so creation retries are TinyJS's to do. A dead renderer: load the page again. A dead browser
+// process (every window gets 'crash'; WebView2 left the window black in testing): no page answers, so the packaged app relaunches
 // itself the way TinyJS's updater does. One attempt per 30 s, so a page that dies while loading can't loop.
 let recoveredAt = 0;
 export function onNavigate(info, app) {

@@ -1,7 +1,7 @@
 # Builds the portable Windows, Linux and macOS packages on GitHub's runners.
 #   Push a tag vX.Y.Z (matching "version" in app/tinyjs.json) -> all three build, then a GitHub release gets them.
 #   Run it by hand (Actions -> Build release -> Run workflow) -> they build and are kept as workflow artifacts only.
-# Every download is pinned by SHA-256 (TinyJS 0.82.0 from its GitHub release; the Python builds inside the scripts).
+# Every download is pinned by SHA-256 (TinyJS 0.83.1 from its GitHub release; the Python builds inside the scripts).
 # Each build runs the math engine's selftest on the slimmed runtime it ships (dev/build/slim_runtime.py).
 name: Build release
 
@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 env:
-  TINYJS_TAG: v0.82.0
+  TINYJS_TAG: v0.83.1
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -34,8 +34,8 @@ jobs:
       fail-fast: false
       matrix:
         include:   # native runners: the build runs the bundled Python's selftest; TinyJS builds for its host
-          - { arch: x64,   tiny: x86_64, runner: windows-2025,   sha: 63621DE16822D15F591448F1F7F6D80A3258F7A864D6296A2422B0F15A46E672 }
-          - { arch: arm64, tiny: arm64,  runner: windows-11-arm, sha: 6F1E19E07D5A7634AEDDB1F6C8B79F8C037052F0C203E50DEDCBB46FB4DA9E64 }
+          - { arch: x64,   tiny: x86_64, runner: windows-2025,   sha: 33BF08681D46656A077067D437D85808F991366E578F90BDD5A03C6EE2D0D060 }
+          - { arch: arm64, tiny: arm64,  runner: windows-11-arm, sha: 0DB32B0B722E961273EDBD60228CA932AE73BED16F53A2640E0F834786BD73D4 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
           $zip = "$env:RUNNER_TEMP/tinyjs-windows-${{ matrix.tiny }}.zip"
           gh release download $env:TINYJS_TAG --repo tarwin/tinyjsapp --pattern "tinyjs-windows-${{ matrix.tiny }}.zip" --output $zip
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '${{ matrix.sha }}') { throw 'TinyJS checksum mismatch' }
-          Expand-Archive $zip dev/tinyjs-0.82.0
+          Expand-Archive $zip dev/tinyjs-0.83.1
       - name: Build
         shell: pwsh
         run: pwsh -File dev/build.ps1 -NewRuntime
@@ -65,8 +65,8 @@ jobs:
       fail-fast: false
       matrix:
         include:   # native runners: the build runs the bundled Python's selftest
-          - { arch: x86_64, runner: ubuntu-24.04,     sha: 5253b5e426f95175616d1a2586bafd5ea376dcaf26f3def704a20f064f29b08f }
-          - { arch: arm64,  runner: ubuntu-24.04-arm, sha: b7ea10082c2120b5b82ef019bd12f9df03d87ea55ef8d5777ecc323bdc0d9a85 }
+          - { arch: x86_64, runner: ubuntu-24.04,     sha: 8dfd2a0e056c7f07e163f2ceec68adaaaae2831b96767da613d7d5c28fa66ae8 }
+          - { arch: arm64,  runner: ubuntu-24.04-arm, sha: 350919cbc5b412839bc70a7b4ed03f2256fd6bed2ff9e50ce85aef2e3c07b5eb }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
           f=$RUNNER_TEMP/tinyjs-linux-${{ matrix.arch }}.tar.gz
           gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern "tinyjs-linux-${{ matrix.arch }}.tar.gz" --output "$f"
           echo "${{ matrix.sha }}  $f" | sha256sum -c -
-          mkdir -p dev/tinyjs-0.82.0-linux && tar -xzf "$f" -C dev/tinyjs-0.82.0-linux --strip-components=1
+          mkdir -p dev/tinyjs-0.83.1-linux && tar -xzf "$f" -C dev/tinyjs-0.83.1-linux --strip-components=1
       - name: Build
         run: bash dev/linux/build-linux.sh
       - uses: actions/upload-artifact@v4
@@ -87,8 +87,8 @@ jobs:
       fail-fast: false
       matrix:
         include:   # native runners: the build runs the bundled Python's selftest
-          - { arch: arm64,  runner: macos-15,       sha: 6d4048efd79a8bbe8c6b3a272950b916b0ba3022547bbc709ee3ca0635d5bbc2 }
-          - { arch: x86_64, runner: macos-15-intel, sha: d89345e12f5110acb13990d1ebaed27cb233c9acea849696cb7a3ced4774a51d }
+          - { arch: arm64,  runner: macos-15,       sha: 990e66f05c89586ec97467b64a23a14ec84a277e1974ba9142aeeb390334b81d }
+          - { arch: x86_64, runner: macos-15-intel, sha: fdb7af31cb2288a01fa0ec8971ffab5caa1d5be795223ab321f607dd84631c84 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +97,7 @@ jobs:
           f=$RUNNER_TEMP/tinyjs-macos-${{ matrix.arch }}.tar.gz
           gh release download "$TINYJS_TAG" --repo tarwin/tinyjsapp --pattern "tinyjs-macos-${{ matrix.arch }}.tar.gz" --output "$f"
           echo "${{ matrix.sha }}  $f" | shasum -a 256 -c -
-          mkdir -p dev/tinyjs-0.82.0-macos && tar -xzf "$f" -C dev/tinyjs-0.82.0-macos --strip-components=1
+          mkdir -p dev/tinyjs-0.83.1-macos && tar -xzf "$f" -C dev/tinyjs-0.83.1-macos --strip-components=1
       - name: Build
         run: |
           [ "$(uname -m)" = "${{ matrix.arch }}" ] || { echo "runner is $(uname -m), expected ${{ matrix.arch }}"; exit 1; }

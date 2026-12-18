@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $dev = $PSScriptRoot
 $app = (Resolve-Path (Join-Path $dev '..\app')).Path
 $out = Join-Path $dev 'build'
-$tiny = Join-Path $dev 'tinyjs-0.82.0\tinyjs.cmd'
+$tiny = Join-Path $dev 'tinyjs-0.83.1\tinyjs.cmd'
 $cfg = Get-Content (Join-Path $app 'tinyjs.json') -Raw | ConvertFrom-Json
 $product = $cfg.title  # "Tenuvah Axiom": folder and exe name
 if (-not $product -or -not $cfg.version -or -not $cfg.name) { throw 'tinyjs.json needs title, name and version' }  # (an empty title would make the stage folder dev\build itself)
