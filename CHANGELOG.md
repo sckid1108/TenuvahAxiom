@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The app keeps a log of what its engine side reports, including errors, in `app.log` in its data folder
+  (`Tenuvah Axiom\data\Logs\` on Windows). It stays under 5 MB; attach it to a bug report.
+
+### Changed
+- Built on TinyJS 0.85.0. Dropping a file on the window no longer replaces the calculator, large exports and
+  long histories pass to the backend faster, and Windows says so plainly when WebView2 is missing.
+
 ## [0.2.3] - 2026-12-17
 
 ### Changed

@@ -1480,7 +1480,7 @@
   }
 
   async function gallery() {
-    // Screenshots captured by the backend via dev/snap.ps1 into dev/screenshots/skins/.
+    // Screenshots of the page taken by the backend (window snapshot) into dev/screenshots/skins/.
     const shot = async (name) => {
       const ok = await tiny.api.call('galleryShot', { name }).then(() => true, (e) => String(e));
       check(name, ok === true, ok === true ? '' : ok);

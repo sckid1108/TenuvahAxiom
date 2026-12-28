@@ -468,13 +468,13 @@ export const api = {
     return { size: bytes.length, head: dec.decode(bytes.slice(0, 8)), text: /\.md$/.test(path) ? dec.decode(bytes) : null };
   },
 
-  // Gallery mode only: capture this window via dev/snap.ps1 into dev/screenshots/skins/<name>.png.
+  // Gallery mode only: this window's page into dev/screenshots/skins/<name>.png (TinyJS 0.85 snapshot: the page
+  // without title bar, also while the window is covered, so a gallery run no longer needs it in front).
   async galleryShot({ name } = {}, app) {
     if (!GALLERY || typeof name !== 'string' || !/^[a-z0-9-]{1,40}$/.test(name)) throw new Error('Not available');
-    const child = app.spawnHidden(['pwsh', '-NoProfile', '-File', DEV_DIR + '/snap.ps1', '-Out', DEV_DIR + '/screenshots/skins/' + name + '.png'],
-      { stdout: 'ignore', stderr: 'pipe', stdin: 'ignore' });
-    const [err, status] = await Promise.all([new Response(child.stderr).text(), child.wait()]);
-    if (status.exit_status !== 0) throw new Error(err.trim() || 'snap failed');
+    const dir = DEV_DIR + '/screenshots/skins';
+    await tjs.makeDir(dir, { recursive: true });
+    await app.window('main').snapshot(nativePath(dir + '/' + name + '.png'));
     return true;
   },
 
