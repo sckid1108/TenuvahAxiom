@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $dev = $PSScriptRoot
 $app = (Resolve-Path (Join-Path $dev '..\app')).Path
 $out = Join-Path $dev 'build'
-$tiny = Join-Path $dev 'tinyjs-0.85.0\tinyjs.cmd'
+$tiny = Join-Path $dev 'tinyjs-0.86.0\tinyjs.cmd'
 $cfg = Get-Content (Join-Path $app 'tinyjs.json') -Raw | ConvertFrom-Json
 $product = $cfg.title  # "Tenuvah Axiom": folder and exe name
 if (-not $product -or -not $cfg.version -or -not $cfg.name) { throw 'tinyjs.json needs title, name and version' }  # (an empty title would make the stage folder dev\build itself)
@@ -86,7 +86,7 @@ try {
     if ($LASTEXITCODE) { throw 'zip failed' }
     $entries = @(tar.exe -t -f $partial) | Where-Object { $_ -notmatch '/$' }
     if ($LASTEXITCODE) { throw 'zip unreadable' }
-    $need = "$product/$product.exe", "$product/launcher.exe", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.pyc", "$product/data/README.txt"
+    $need = "$product/$product.exe", "$product/launcher.exe", "$product/app-files/entry.js", "$product/resources/runtime/python.exe", "$product/resources/python/calc_helper.pyc", "$product/data/README.txt"
     $missing = $need | Where-Object { $entries -notcontains $_ }
     if ($missing) { throw "zip lacks $($missing -join ', ')" }
     if ($entries -match '/resources/python/[^/]+\.py$') { throw 'zip holds Python source in resources/python' }

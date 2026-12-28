@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Built on TinyJS 0.86.0. On Windows and Linux the app no longer unpacks a copy of itself into `.tjs` in your home
+  folder for every version: its files are plain files in `app-files/` beside the program. Keep that folder with it.
+  The new version removes the copies older versions left there.
+- On macOS the app also opens from a folder with `#` or `%` in its name.
+
 ## [0.2.4] - 2026-12-28
 
 ### Added

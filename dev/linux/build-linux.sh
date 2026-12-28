@@ -10,7 +10,7 @@ set -euo pipefail
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 APP=$(cd "$DEV/../app" && pwd)
 OUT=$DEV/build
-TINY=$DEV/tinyjs-0.85.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.85.0 for this CPU, SHA-256 checked (dev/dl/tinyjs-0.85.0)
+TINY=$DEV/tinyjs-0.86.0-linux/tinyjs   # release tarball from github.com/tarwin/tinyjsapp v0.86.0 for this CPU, SHA-256 checked (dev/dl/tinyjs-0.86.0)
 # Same Python and packages as the Windows ZIP (dev/build/make_runtime.py lists them from the dev venv).
 # The "stripped" build: no debug symbols (binutils 2.42's strip corrupts these binaries, so don't strip them here).
 # x86_64 or ARM64 follows the machine it runs on (the slim step runs the bundled Python's selftest, so build natively).
@@ -59,6 +59,7 @@ rsync -a --exclude dist --exclude .build --exclude __pycache__ "$APP/" "$WORK/ap
 # 3. Stage TenuvahAxiom/: TinyJS output + Python + README
 STAGE=$WORK/$PRODUCT
 mv "$WORK/app/dist" "$STAGE"
+[ -f "$STAGE/app-files/entry.js" ] || { echo "app-files/ is missing from the build (the app doesn't start without it)"; exit 1; }
 mv "$WORK/python" "$STAGE/resources/runtime"
 # the app's own scripts ship compiled only too: calc_helper.pyc beside its siblings (-b), sources removed
 "$STAGE/resources/runtime/bin/python3" -I -m compileall -q -b --invalidation-mode unchecked-hash "$STAGE/resources/python" >/dev/null

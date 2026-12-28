@@ -5,7 +5,7 @@
   "size": "1280x720",
   "id": "local.tenuvah.axiom",
   "version": "0.2.4",
-  "minTinyjsVersion": "0.85.0",
+  "minTinyjsVersion": "0.86.0",
   "icon": "icon.png",
   "portable": true,
   "logFile": true,
