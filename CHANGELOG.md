@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-28
+
 ### Added
 - The app keeps a log of what its engine side reports, including errors, in `app.log` in its data folder
   (`Tenuvah Axiom\data\Logs\` on Windows). It stays under 5 MB; attach it to a bug report.
@@ -143,7 +145,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.4
 [0.2.3]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.3
 [0.2.2]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.2
 [0.2.1]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.1
