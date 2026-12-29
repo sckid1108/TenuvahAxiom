@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-28
+
 ### Changed
 - Built on TinyJS 0.86.0. On Windows and Linux the app no longer unpacks a copy of itself into `.tjs` in your home
   folder for every version: its files are plain files in `app-files/` beside the program. Keep that folder with it.
@@ -151,7 +153,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.5
 [0.2.4]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.4
 [0.2.3]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.3
 [0.2.2]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.2
