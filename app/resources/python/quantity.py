@@ -46,6 +46,28 @@ OFFSET = {"degC": "degC", "degree_Celsius": "degC", "celsius": "degC", "degF": "
 # Temperatures convert exactly: kelvin = a·value + b (Pint's float offsets showed 22.9999999999999 degF)
 TEMPERATURE = {"degC": (sp.Integer(1), sp.Rational(27315, 100)), "degF": (sp.Rational(5, 9), sp.Rational(45967, 100) * 5 / 9),
                "K": (sp.Integer(1), sp.Integer(0)), "kelvin": (sp.Integer(1), sp.Integer(0)), "degR": (sp.Rational(5, 9), sp.Integer(0))}
+# Power levels are logarithmic: watts = reference·10^(level/10). Like temperatures they are no factor (Pint's
+# 1 dBm = 1.26 mW made 30 dBm 37.8 mW): extract turns a level into watts, display turns watts back into a level.
+LOGPOWER = {"dBm": sp.Rational(1, 1000), "dBW": sp.Integer(1),
+            "dBµW": sp.Rational(1, 10**6), "dBμW": sp.Rational(1, 10**6), "dBuW": sp.Rational(1, 10**6)}
+
+
+def logarithmic(word):
+    """Pint's other logarithmic units (dB, Np, dBu, octave, decade): never a factor, refused with logarithmic_error."""
+    try:
+        u = ureg()
+        return bool(getattr(u._units[u.get_name(word)].converter, "is_logarithmic", False))
+    except Exception:
+        return False
+
+
+def logarithmic_error(word):
+    if word == "dBu":  # Pint's dBu is dBµW; in audio it is a voltage (0 dBu = 0.775 V)
+        return unit_error("dBu is ambiguous: write dBµW for a power level (dBu as a voltage isn't supported)")
+    if word in ("octave", "decade"):
+        return unit_error(f"An {word} is a frequency ratio, not a unit: multiply by {2 if word == 'octave' else 10} instead")
+    return unit_error(f"{word} is a ratio that can mean power (10·log) or amplitude (20·log): write the ratio, like "
+                      "10^(20/10) = 100 for 20 dB of power, or use dBm or dBW for a power level")
 
 
 def ureg():
@@ -81,6 +103,8 @@ def unit_factor(word, inner=False):
     """Unit word -> (SymPy factor in SI base symbols, is_angle) or None if it isn't a unit we accept.
     inner: after * or / in a compound unit, where h (hour) is a unit too (km/h); alone, 3h is 3·h."""
     if word in NEVER or (len(word) == 1 and word not in SI_LETTERS and not (inner and word == "h")):
+        return None
+    if word in LOGPOWER or logarithmic(word):  # not factors: extract handles power levels, refuses the rest
         return None
     if word in ("rpm", "rps"):  # an angle per time, exactly, in the app's angle unit like every other angle
         return 2 * sp.pi / (60 if word == "rpm" else 1) / BASE_SYMBOLS["s"], True
@@ -135,6 +159,12 @@ def extract(text, angle_k, names=(), track=False):
                 parts.append(("offset", OFFSET[word]))
                 j = w.end()
                 break
+            if word in LOGPOWER and not parts:
+                parts.append(("level", word))
+                j = w.end()
+                break
+            if not parts and logarithmic(word):
+                raise logarithmic_error(word)
             info = unit_factor(word, bool(parts))
             if not info:
                 break
@@ -155,20 +185,25 @@ def extract(text, angle_k, names=(), track=False):
             continue
         name = f"_q{len(found)}"
         start = operand_start(out)
-        if parts[0][0] == "offset":  # 25 degC -> (number in kelvin): a temperature, not a factor
+        if parts[0][0] in ("offset", "level"):  # 25 degC -> kelvin, 30 dBm -> watts: a value, not a factor
+            level = parts[0][0] == "level"
             try:
                 float(out[start:].strip())
                 value = sp.Rational(out[start:].strip())
             except (ValueError, TypeError):
-                raise unit_error("Write a temperature as a number, like 25 degC") from None
-            # -5 degC: a leading minus belongs to the temperature (negating the kelvin value gave -960 degF)
+                raise unit_error("Write a power level as a number, like 30 dBm" if level
+                                 else "Write a temperature as a number, like 25 degC") from None
+            # -5 degC, -10 dBm: a leading minus belongs to the value (negating the kelvin value gave -960 degF)
             head = out[:start].rstrip()
             if head.endswith("-") and (len(head) == 1 or head[:-1].rstrip()[-1:] in "(,*/+-^=<>"):
                 value, start = -value, len(head) - 1
-            a, b = TEMPERATURE[parts[0][1]]
-            kelvin = f"({a * value + b})"
-            out = out[:start] + (f"(({kelvin}+_z{len(found)})*{name})" if track else f"({kelvin}*{name})")
-            found[name] = BASE_SYMBOLS["K"]
+            if level:
+                si, unit = LOGPOWER[parts[0][1]] * sp.Integer(10) ** (value / 10), unit_factor("W")[0]
+            else:
+                a, b = TEMPERATURE[parts[0][1]]
+                si, unit = a * value + b, BASE_SYMBOLS["K"]
+            out = out[:start] + (f"((({si})+_z{len(found)})*{name})" if track else f"(({si})*{name})")
+            found[name] = unit
             i = j
             continue
         factor, divide = sp.Integer(1), False
@@ -300,6 +335,8 @@ def raw_compound(text, k=sp.Integer(1)):
     """unit_factor_compound with its angle mark kept (rad/s carries ANG, Hz doesn't): display tells the kinds apart."""
     if text.strip() in OFFSET:  # degC as a graph axis unit: kelvin-sized steps
         return BASE_SYMBOLS["K"]
+    if text.strip() in LOGPOWER or logarithmic(text.strip()):  # a level has no fixed size: no axis unit, no factor
+        raise unit_error(f"{text.strip()} is logarithmic, so it can't be used here: use W or mW")
     rest, found = extract("1 " + text, k)
     if len(found) != 1 or rest.replace(" ", "") != "(1*_q0)":
         raise unit_error(f"Unknown unit: {text}")
@@ -375,6 +412,8 @@ def finish(e):
 def calc_unit(unit):
     """A unit as the calculator reads it ('m s^-1' -> 'm*s^-1'), or None if the unit rule can't read all of it."""
     text = "*".join(unit.split()).replace("ohm", "Ω")
+    if text in LOGPOWER:  # '30 dBm' reads back as 1 W (extract's level path)
+        return text
     try:
         rest, found = extract("1 " + text, sp.Integer(1))
     except Exception:
@@ -423,6 +462,15 @@ def display(e, target=None):
             unit = OFFSET.get(target, target)
             a, b = TEMPERATURE[unit]
             return (value - b) / a, unit, latex_unit(unit)
+        if target in LOGPOWER:  # watts -> level = 10·log10(P / reference)
+            if d != dims(unit_factor("W")[0]):
+                raise unit_error(f"Can't convert {explain(d)} to {target}")
+            if not (value.is_number and value.is_positive):
+                raise unit_error(f"Only a positive power has a level in {target}")
+            level = sp.simplify(sp.expand_log(10 * sp.log(value / LOGPOWER[target], 10), force=True))  # 7 dBm: 7, not 10·ln(10^0.7)/ln 10
+            return level, target, latex_unit(target)
+        if logarithmic(target):
+            raise logarithmic_error(target)
         raw = raw_compound(target, angle_k)  # an angle target is in the app's angle unit, like the value
         f = strip(raw)
         if dims(f) != d:
@@ -483,6 +531,26 @@ def selftest():
     assert q("5 V / 4.7 kΩ to mA") == "50/47 mA"                                        # a quantity is one group
     assert q("2^3 m") == "8 m" and q("sqrt(4) m") == "2 m"                               # the whole power / call
     assert q("30 deg", angle="grad") == "100/3"
+    # Power levels are logarithmic (they were read as factors: 30 dBm was 37.8 mW, 10 mW to dBm was 7.94)
+    assert q("30 dBm to W") == "1 W" and q("0 dBm") == "1 mW" and q("-10 dBm") == "100 µW"
+    assert q("10 mW to dBm") == "10 dBm" and q("10 mW to dBW") == "-20 dBW" and q("30 dBm to dBW") == "0 dBW"
+    assert q("10 dBm + 10 dBm") == "20 mW" and q("20 dBµW") == "100 µW" and q("20 dBuW to µW") == "100 µW"
+    assert q("P to mW", vars_=[{"name": "P", "value": "30 dBm"}]) == "1000 mW"
+    assert q("7 dBm to dBm") == "7 dBm"                                                     # irrational watts round-trip
+    assert calc_unit("dBm") == "dBm"                                                         # a level reads back (as watts)
+    for bad, says in [("20 dB", "ratio"), ("1 Np", "ratio"), ("3 dBu", "ambiguous"), ("2 octave", "frequency ratio"),
+                      ("1 W to dB", "ratio"), ("0 W to dBm", "positive"), ("1 m to dBm", "length"),
+                      ("(30) dBm", "number")]:
+        try:
+            q(bad)
+            raise AssertionError(f"{bad} gave a value")
+        except CalcError as e:
+            assert says in str(e), (bad, str(e))
+    try:
+        unit_factor_compound("dBm")                                                           # no graph axis in dBm
+        raise AssertionError("dBm became a factor")
+    except CalcError as e:
+        assert "logarithmic" in str(e), str(e)
     # 2026-11-09 audit: negative offset temperatures, angle targets in the app's unit, variables that spell a unit,
     # decimal unit powers, rpm as a frequency, h after "/", nothing after the target unit
     assert q("-5 degC to degF") == "23 degF" and q("-40 degF to degC") == "-40 degC", (q("-5 degC to degF"), q("-40 degF to degC"))

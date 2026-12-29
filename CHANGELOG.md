@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Power levels in dBm, dBW and dBµW were treated as multipliers, giving wrong answers with no warning (30 dBm showed
+  37.8 mW, 10 mW to dBm showed 7.94). They now convert logarithmically both ways: 30 dBm = 1 W, 10 mW to dBm = 10 dBm,
+  and 10 dBm + 10 dBm = 20 mW. This applies in every mode, in saved variables and in Physics fields.
+- Plain dB and nepers now explain that they need a ratio, since dB can mean power or amplitude, instead of giving a
+  number. dBu (power or audio voltage?), octave and decade are refused with a reason too.
+
 ## [0.2.5] - 2026-12-28
 
 ### Changed
