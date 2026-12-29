@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-29
+
 ### Fixed
 - Power levels in dBm, dBW and dBµW were treated as multipliers, giving wrong answers with no warning (30 dBm showed
   37.8 mW, 10 mW to dBm showed 7.94). They now convert logarithmically both ways: 30 dBm = 1 W, 10 mW to dBm = 10 dBm,
@@ -160,7 +162,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.6
 [0.2.5]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.5
 [0.2.4]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.4
 [0.2.3]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.3
