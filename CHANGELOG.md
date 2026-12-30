@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-29
+
+### Added
+- If the app crashed or was force-quit, it saves a crash log about it the next time it starts (Help → Crash logs),
+  with the end of that run's log.
+
+### Changed
+- Built on TinyJS 0.87.0.
+
 ## [0.2.6] - 2026-12-29
 
 ### Fixed
@@ -162,7 +171,8 @@ First portable Windows ZIP. Modes: Standard, Scientific, Graphing, Programmer (w
 Symbolic solver (step by step), Physics and Constants. Also units in every mode, six skins with dark and light
 themes, history/memory/variables, export to PDF, Markdown and Excel, and mini mode.
 
-[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/sckid1108/TenuvahAxiom/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.7
 [0.2.6]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.6
 [0.2.5]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.5
 [0.2.4]: https://github.com/sckid1108/TenuvahAxiom/releases/tag/v0.2.4

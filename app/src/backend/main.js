@@ -68,6 +68,22 @@ async function writeCrashLog(w, reason, crashed) {
     return null;
   }
 }
+// TinyJS 0.87: a built app that didn't close properly last time (crash, force quit) is reported once at the next
+// start. Save it as a crash log with the end of that run's app.log. Other errors already reach app.log.
+export async function onError(err) {
+  if (err?.source !== 'last-run') return;
+  await booted;
+  const { version, started, log } = err.lastRun ?? {};
+  const now = new Date();
+  const text = ['Tenuvah Axiom crash log', 'Time: ' + now.toISOString(), 'Reason: ' + err.message,
+    'Last run: version ' + version + ', started ' + (started ? new Date(started).toISOString() : '?'),
+    'Versions now: ' + JSON.stringify({ App: boot.info.version, TinyJS: boot.info.tinyjs }), '',
+    'End of the last run\'s app.log:', (log ?? '').trim() || '(empty)', ''].join('\r\n');
+  try {
+    await tjs.makeDir(crashDir(), { recursive: true });
+    await tjs.writeFile(crashDir() + '/crash-' + now.toISOString().replace(/[:.]/g, '-') + '-last-run.txt', enc.encode(text));
+  } catch (e) { console.log('crash log not written:', e?.message ?? e); }
+}
 // Linux throws ESRCH for a process that has already exited (Windows doesn't); an uncaught throw in a timer ends the backend.
 const kill = (child) => { try { child?.kill(); } catch { /* already gone */ } };
 const withLog = (error, path) => error + (path ? '. A crash log was saved (Help → Crash logs).' : '');
