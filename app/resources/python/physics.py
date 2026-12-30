@@ -902,6 +902,9 @@ def selftest(full=False):
     assert r("dc-circuits-ohm-s-law", "R", V="12", I="2 mA", unit="kΩ")["results"][0]["text"] == "6 kΩ"
     assert r("heat-and-gases-ideal-gas-law", "V", P="1 atm", n="1", T="0 degC", unit="L")["results"][0]["value"].startswith("22.413969")
     assert r("heat-and-gases-heat-and-temperature-change", "Q_h", m="1", dT="10 degC", c_p="4186")["results"][0]["text"] == "41860 J"
+    # °C inside a unit is a step, a mil is a length: 0.5 W/(m·K) · 1 m² · 10 K / 0.254 mm
+    q = [r("heat-and-gases-heat-conduction", "P", k_t=k, A="1", dT="10", d=d)["results"][0]["value"] for k, d in (("0.5 W/(m*°C)", "10 mil"), ("0.5", "0.254 mm"))]
+    assert q[0] == q[1], q
     assert r("forces-weight", "W", m="10")["results"][0]["text"] == "98.0665 N"   # g default
     proj = r("projectile-motion-range-on-level-ground", "theta", R="10", v="10 m/s")
     assert len(proj["results"]) == 2 and proj["results"][0]["text"].endswith("°")   # both launch angles

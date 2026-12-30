@@ -241,7 +241,7 @@ const Scientific = createCalcMode({
       { label: 'rand', act: 'random', title: 'Random number 0–1' }] },
     { label: 'Units ▾', cls: 'small', title: 'Units: type them after a number (5 V, 4.7 kΩ); "to" converts the result', menu: [
       ins('to', ' to ', '\\;\\text{to}\\;', { title: 'Convert the result: 5 V / 4.7 kΩ to µA' }),
-      ins('°C', ' degC', '\\,\\mathrm{°C}', { title: 'Degrees Celsius (25 degC); a temperature change is delta_degC' }),
+      ins('°C', ' degC', '\\,\\mathrm{°C}', { title: 'Degrees Celsius (25 °C); in a compound unit it is a temperature change (62 °C/W)' }),
       ...['V', 'mV', 'A', 'mA', 'Ω', 'kΩ', 'W', 'Hz', 'kHz', 's', 'ms', 'm', 'km', 'kg', 'N', 'J', 'F', 'µF', 'H', 'mH']
         .map((u) => ins(u, ' ' + u, unitLatex(u), { title: `Unit ${u}` }))] },
   ],

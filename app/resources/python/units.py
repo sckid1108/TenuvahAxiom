@@ -69,6 +69,8 @@ TARGET = re.compile(r"^(.*\S)\s+(?:to|in|->|→)\s+(\S.*)$", re.S)
 def ureg():
     u = pint.UnitRegistry(autoconvert_offset_to_baseunit=True)
     u.define("gauss_si = 1e-4 * tesla")  # Pint's own gauss is the Gaussian-system unit; it doesn't convert to tesla
+    u.define("mil = 1e-3 * inch")  # Pint's own mil is an angle (π/32000 rad); in engineering it is a thousandth of an inch
+    u._build_cache()  # Pint cached mil as dimensionless while loading; define() doesn't refresh that (selftest covers it)
     return u
 
 
@@ -96,6 +98,21 @@ def qtext(q, req):
     return f"{fmt15(q.magnitude, req, digits_of(q))} {pretty(q.units)}".strip()
 
 
+OFFSET_WORD = re.compile(r"(?<![A-Za-z_])(" + "|".join(quantity.OFFSET) + r")(?![A-Za-z_])")
+
+
+def steps(text):
+    """°C and °F in a compound unit (62 degC/W, 10 mV/degC, W/(m^2*degC)) are temperature steps: Pint's delta units.
+    Right after a number or a bracket, with no unit joined on, they stay a temperature (25 degC, 25*degC)."""
+    def one(m):
+        before = text[:m.start()].rstrip().removesuffix("*").rstrip()
+        n = quantity.NUMBER_END.search(before)
+        exponent = n and re.search(r"(\^|\*\*)\s*-?$", before[:n.start()])  # m^2 degC: the 2 isn't its number
+        alone = (not before or n and not exponent) and not re.match(r"\s*(\^|\*\*|[*/]\s*\(?\s*[A-Za-z])", text[m.end():])
+        return m.group(0) if alone else "delta_" + quantity.OFFSET[m.group(1)]
+    return OFFSET_WORD.sub(one, text)
+
+
 def parse_quantity(text):
     """Pint expression (its own tokenizer, no eval). Guards exponent towers like 10^10^10 that would hang."""
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
@@ -104,7 +121,7 @@ def parse_quantity(text):
     if re.search(r"(\^|\*\*)(?!\s*-?\d{1,3}(\.\d+)?(?![\d.(^]|\s*\*\*)|\s*\(\s*-?\d{1,3}(\.\d+)?\s*\)(?!\s*(\^|\*\*)))", text):
         raise CalcError("Exponent too large")
     try:
-        q = ureg().parse_expression(text.replace("−", "-").replace("µ", "u").replace("μ", "u").replace("°", "deg"))
+        q = ureg().parse_expression(steps(text.replace("−", "-").replace("µ", "u").replace("μ", "u").replace("°", "deg")))
     except pint.UndefinedUnitError as e:
         raise CalcError(f"Unknown unit: {e.unit_names if isinstance(e.unit_names, str) else ', '.join(e.unit_names)}")
     except (pint.PintError, SyntaxError, TypeError, ValueError, AttributeError, ZeroDivisionError):
@@ -127,7 +144,7 @@ def to_units(q, unit_text):
 
 
 # ── calc: a value the calculator reads back with its unit ─────────────────────────
-CALC_SPELLING = (("°C", "degC"), ("°F", "degF"), ("°R", "degR"), ("°", "deg"), ("Ω", "Ω"))
+CALC_SPELLING = (("Δ°", "°"), ("°C", "degC"), ("°F", "degF"), ("°R", "degR"), ("°", "deg"), ("Ω", "Ω"))
 
 
 def si_of(q):
@@ -360,6 +377,14 @@ def selftest():
     assert t("5 in in cm")["result"] == "12.7 cm"
     assert t("3 ft + 4 in to m")["result"] == "1.016 m"
     assert t("100 °C → °F")["result"] == "212 °F"
+    # °C in a compound unit is a step (62 °C/W was 335.15 K/W, 10 mV/°C 0.036 mV/K); a lone 25 °C stays a temperature
+    for expr, want in [("5 W * 62 °C/W", "310 K"), ("62 degC/W to K/W", "62 K/W"), ("10 mV/degC to mV/K", "10 mV/K"),
+                       ("100 W/(m^2*degC) to W/(m^2*K)", "100 W/K/m²"), ("4186 J/(kg °C) to J/kg/K", "4186 J/K/kg"),
+                       ("1.8 °F/W to K/W", "1 K/W"), ("0.004 /°C to 1/K", "0.004 1/K"), ("3 celsius/W to K/W", "3 K/W"),
+                       ("25*degC to K", "298.15 K"), ("25 degC to K", "298.15 K"), ("-5 °C to °F", "23 °F"),
+                       ("10 mil to mm", "0.254 mm"), ("1 inch to mil", "1000 mil"), ("5 mils to thou", "5 th")]:
+        assert t(expr)["result"] == want, (expr, t(expr)["result"], want)
+    assert t("62 K/W to °C/W")["calc"] == "62 degC/W" and t("10 delta_degC to delta_degF")["calc"] == "10 K"
     assert t("1 kWh")["result"] == "3600000 J" and t("1 kWh")["also"] == "3.6 MJ"
     assert t("2 µF to nF")["result"] == "2000 nF"
     for bad, msg in [("3 m to s", "Can't convert m to s"), ("3 blorp", "Unknown unit: blorp"), ("10^10^10 m", "Exponent too large")]:

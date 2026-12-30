@@ -160,6 +160,7 @@ const roundTrip = ['gamma(5)', '2 gamma(4) + 1', 'floor(2.7)', 'ceil(2.2)', 'cbr
   // a call next to "/" (MathLive's parser swallowed the fraction into the call, or broke sqrt after "/")
   'sin(pi/2)/2', '1/sqrt(4)', '2/sqrt(16) + abs(-6)/3', 'sqrt(sin(pi/2)/4)', 'ln(e^4)/2/2',
   // units (drawn upright in the equation view, same value back)
+  '5 W * 62 °C/W', '62 degC/W to K/W', '2 mV/°C * 10 K', '4186 J/(kg*°C) * 2 kg * 1 K', '1 K/W to °C/W', '10 mil to mm', '25 °C to °F', 'sin(30°)', '30° + 1',
   '5 V / 4.7 kΩ', '9.81 m/s^2 * 2 s', '2 A * 50 Ω to mV', '(50/47) mA', '1kHz + 500 Hz', '2.2 µF', '60 mph * 2 hour to km', '3m + 2 m', 'sqrt(4) m', '2x + 3 sin(x) + 5', 'a b + 2a', '299792458 m*s^-1', '6.6743e-11 m^3*kg^-1*s^-2 * 5 kg',
   // vector calculus (∇·, ∇×, ∇, ∇² in the equation view)
   'div([x^2 y, y z, x z])', 'curl([x^2 y, y z, x z])', 'grad(x^2 y z)', 'laplacian(x^2 + y^2 + z^2)', 'dot([1,2,3],[4,5,6])',

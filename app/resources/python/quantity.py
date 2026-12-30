@@ -46,6 +46,21 @@ OFFSET = {"degC": "degC", "degree_Celsius": "degC", "celsius": "degC", "degF": "
 # Temperatures convert exactly: kelvin = a·value + b (Pint's float offsets showed 22.9999999999999 degF)
 TEMPERATURE = {"degC": (sp.Integer(1), sp.Rational(27315, 100)), "degF": (sp.Rational(5, 9), sp.Rational(45967, 100) * 5 / 9),
                "K": (sp.Integer(1), sp.Integer(0)), "kelvin": (sp.Integer(1), sp.Integer(0)), "degR": (sp.Rational(5, 9), sp.Integer(0))}
+# J/(kg*degC), W/(m^2 degC): a bracketed denominator of units that holds °C or °F
+STEP_GROUP = re.compile(r"/\s*\(((?:\s*\*?\s*[A-Za-zΩμµ]+(?:\^-?\d+(?:\.\d+)?)?)+)\s*\)(?:\^(-?\d+(?:\.\d+)?))?")
+
+
+def flat_steps(text):
+    """J/(kg*degC) -> J/kg/degC, and mV/ degC -> mV/degC: °C and °F are never variables, so the scanner may join them."""
+    def flat(m):
+        words, p = re.split(r"[*\s]+", m.group(1).strip()), sp.Rational(m.group(2) or 1)
+        if not any(w.split("^")[0] in OFFSET for w in words):
+            return m.group(0)
+        powers = [(w.split("^")[0], sp.Rational((w.split("^") + ["1"])[1]) * p) for w in words]
+        return "/" + "/".join(w if n == 1 else f"{w}^{format(float(n), 'g')}" for w, n in powers)
+    return re.sub(r"([*/])\s+(?=deg[CF]\b)", r"\1", STEP_GROUP.sub(flat, text))
+
+
 # Power levels are logarithmic: watts = reference·10^(level/10). Like temperatures they are no factor (Pint's
 # 1 dBm = 1.26 mW made 30 dBm 37.8 mW): extract turns a level into watts, display turns watts back into a level.
 LOGPOWER = {"dBm": sp.Rational(1, 1000), "dBW": sp.Integer(1),
@@ -104,6 +119,8 @@ def unit_factor(word, inner=False):
     inner: after * or / in a compound unit, where h (hour) is a unit too (km/h); alone, 3h is 3·h."""
     if word in NEVER or (len(word) == 1 and word not in SI_LETTERS and not (inner and word == "h")):
         return None
+    if word in OFFSET:  # in a compound unit (°C/W) a step in kelvin; Pint's 1 degC is the temperature 274.15 K
+        return TEMPERATURE[OFFSET[word]][0] * BASE_SYMBOLS["K"], False
     if word in LOGPOWER or logarithmic(word):  # not factors: extract handles power levels, refuses the rest
         return None
     if word in ("rpm", "rps"):  # an angle per time, exactly, in the app's angle unit like every other angle
@@ -125,7 +142,8 @@ def unit_factor(word, inner=False):
 
 def extract(text, angle_k, names=(), track=False):
     """Replace every 'number unit' with 'number*_qN' (a placeholder bound to the unit's SI factor).
-    Returns (text, {placeholder: factor}). '25 degC' (an offset unit) becomes a kelvin value.
+    Returns (text, {placeholder: factor}). '25 degC' (an offset unit) becomes a kelvin value; in a compound unit
+    (62 degC/W, 10 mV/degC, 0.004 /degC) it is a temperature step.
     names: the user's variable names. A word that is one of them is a variable. A word written right against the
     number that isn't a STANDARD unit is a product of variables when it has two letters (4ac, 2ab: ac = acre,
     ab = abampere… made b^2 - 4ac a unit error) or is made only of one-letter variables. 5mm, 1kHz and anything
@@ -140,9 +158,20 @@ def extract(text, angle_k, names=(), track=False):
         if len(word) < 2:
             return False
         return word in names or (glued and not STANDARD.match(word) and (len(word) == 2 or all(c in letters for c in word)))
+
+    def joined(j):  # does the unit go on at j: *unit, /unit?
+        w = WORD.match(text, j + 1) if text[j:j + 1] in ("*", "/") else None
+        return bool(w and not variable(w.group(0)) and unit_factor(w.group(0), True) and text[w.end():w.end() + 1] != "(")
+    text = flat_steps(text)
     out, found, i = "", {}, 0
     while i < len(text):
         m = WORD.match(text, i)
+        if m and m.group(0) in OFFSET and m.group(0) not in names and out.rstrip().endswith("/"):  # 0.004 /degC: per kelvin
+            name = f"_q{len(found)}"
+            out += f"(1*{name})"
+            found[name] = unit_factor(m.group(0))[0]
+            i = m.end()
+            continue
         if not m or (i > 0 and re.match(r"[A-Za-z_Ͱ-Ͽ]", text[i - 1])) or not NUMBER_END.search(text[:i]):
             out += text[i]
             i += 1
@@ -155,7 +184,7 @@ def extract(text, angle_k, names=(), track=False):
             word = w.group(0)
             if variable(word, not parts and not text[i - 1:i].isspace()):
                 break
-            if word in OFFSET and not parts:
+            if word in OFFSET and not parts and text[w.end():w.end() + 1] != "^" and not joined(w.end()):
                 parts.append(("offset", OFFSET[word]))
                 j = w.end()
                 break
@@ -173,8 +202,7 @@ def extract(text, angle_k, names=(), track=False):
             if power:
                 j += power.end()
             parts.append((info, sp.Rational(power.group(1)) if power else 1))
-            if j < len(text) and text[j] in "*/" and (w2 := WORD.match(text, j + 1)) and not variable(w2.group(0)) \
-                    and unit_factor(w2.group(0), True) and text[w2.end():w2.end() + 1] != "(":
+            if joined(j):
                 parts.append(("op", text[j]))
                 j += 1
                 continue
@@ -567,6 +595,16 @@ def selftest():
     mv = [{"name": "m", "value": "2"}, {"name": "s", "value": "3"}, {"name": "k", "value": "4"}]
     assert q("5mm", vars_=mv) == "5 mm" and q("1kHz", vars_=mv) == "1 kHz" and q("3ms", vars_=mv) == "3 ms" and q("2ab") == "2*a*b"
     assert unit_factor_compound("degC") == BASE_SYMBOLS["K"]
+    # In a compound unit °C is a temperature step, not a temperature (5 W * 62 °C/W was 1675.75 K·kg… with a variable W)
+    for text, want in [("5 W * 62 °C/W", "310 K"), ("62 degC/W * 5 W", "310 K"), ("62degC/W to K/W", "62 K/W"),
+                       ("62 K/W to °C/W", "62 degC/W"), ("25 degC + 5 W * 62 °C/W to degC", "335 degC"),
+                       ("2 mV/°C * 10 K", "20 mV"), ("10 mV/degC to mV/K", "10 mV/K"), ("9 mV/K to mV/°F", "5 mV/degF"),
+                       ("1.8 °F/W * 5 W", "5 K"), ("100 W/(m^2*°C) * 2 m^2 * 3 K", "600 W"), ("4186 J/(kg °C) * 2 kg * 1 K", "2093/250 kJ"),
+                       ("4186 J/kg/degC to J/(kg*°C)", "4186 J/(kg*degC)"), ("0.004 /°C * 50 K", "1/5"), ("1/degC * 3 K", "3"),
+                       ("1 / °C * 3 K", "3"), ("3 degC^2 to K^2", "3 K^2"), ("20 °C/min * 2 min", "40 K"),
+                       ("-5 °C/W * 2 W", "-10 K"), ("8 W/(m*degC)^2 to W/m^2/K^2", "8 W/m^2/K^2"), ("25 °C to K", "5963/20 K"), ("25 degC/2 to K", "5963/40 K"),
+                       ("10 mil to mm", "127/500 mm"), ("1 in to mil", "1000 mil"), ("5 mils", "127 µm"), ("10mil * 5 mil to mil^2", "50 mil^2")]:
+        assert q(text) == want, (text, q(text), want)
     # 2026-12-02 review 03: the angle kind belongs to each operand (trig consumes it; sums normalise Hz terms), and a
     # dimensioned zero keeps its unit (0 V, cancellation) while still failing a wrong target
     for angle in ("rad", "deg", "grad"):

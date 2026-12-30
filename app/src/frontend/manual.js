@@ -144,7 +144,9 @@ const Manual = (() => {
       ${code('planck_constant')}. Units that don't match say so ("Can't convert m to s"). Without a target the answer is in SI,
       plus a version with a prefix (${code('1 kWh')} → 3600000 J, 3.6 MJ).</p>
       <p><b>Temperatures:</b> ${code('100 degC to degF')} converts a temperature; a temperature <i>difference</i> is
-      ${code('delta_degC')} (10 °C warmer is 18 °F warmer).</p>
+      ${code('delta_degC')} in Conversion (10 °C warmer is 18 °F warmer). Inside a compound unit °C and °F are always differences:
+      ${code('5 W * 62 °C/W')} is a rise of 310 K, and ${code('10 mV/°C')} equals 10 mV/K.</p>
+      <p><b>Mils:</b> ${code('mil')} is a thousandth of an inch (0.0254 mm), the same as ${code('thou')}; it is not the angle.</p>
       <p><b>Physics:</b> type each known value with its unit (${code('36 km/h')}, ${code('2 mA')}, ${code('25 degC')}); a bare
       number uses the unit shown beside the field, and ${code('4.7k')} means 4.7 k of that unit. "Answer in" picks the unit of the
       result (${code('kΩ')}, ${code('mph')}, ${code('L')}). Values are converted to SI before solving, so mixed units are fine.</p>
@@ -157,6 +159,8 @@ const Manual = (() => {
         { title: 'Wavelength of 2.4 GHz', expr: 'c / (2.4 GHz) to cm', expect: '12.4913524166667 cm' },
         { title: 'LC resonance', expr: '1 / (2 * pi * (10 mH * 100 nF)^0.5) to kHz', expect: '5.0329212104487 kHz' },
         { title: 'Temperature difference', expr: '10 delta_degC to delta_degF', expect: '18 Δ°F' },
+        { title: 'Temperature rise from thermal resistance', expr: '5 W * 62 °C/W', expect: '310 K' },
+        { title: 'Copper trace width', expr: '10 mil to mm', expect: '0.254 mm' },
         { title: "Ohm's law in Scientific", mode: 'scientific', expr: '5 V / 4.7 kΩ to mA', expect: '1.0638297872340425 mA' },
         { title: 'Energy in a capacitor', mode: 'scientific', expr: '0.5 * 100 µF * (12 V)^2', expect: '7.2 mJ' },
         { title: 'Kinetic energy', mode: 'scientific', expr: '0.5 * 1200 kg * (100 km/hour)^2 to kJ', expect: '462.962962962963 kJ' },

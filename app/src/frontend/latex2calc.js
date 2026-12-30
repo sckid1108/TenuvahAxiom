@@ -386,7 +386,8 @@
   const UNIT_AFTER = /(\d|\))(\s*)([A-Za-zΩµμ]+(?:\^-?\d+|[*/][A-Za-zΩµμ]+)*)(?![\w(])/gu;
   function quoteUnits(s) {
     return s.replace(UNIT_AFTER, (all, before, _sp, unit) => (unit.split(/[*/^\-\d]+/).filter(Boolean).every(unitWord) ? `${before} "${unit}"` : all))
-      .replace(/\s+to\s+(\S+)\s*$/u, ' "to" "$1"');
+      .replace(/\s+to\s+(\S+)\s*$/u, ' "to" "$1"')
+      .replace(/"[^"]*"|\bdeg[CF]\b/g, (m) => (m[0] === '"' ? m : `"${m}"`)); // J/(kg*degC): degC is never a variable
   }
   // Function names MathLive's ASCIIMath parser takes for something else (gamma( -> the letter γ times a bracket,
   // floor( / ceil( / cbrt( / mod( -> empty templates, arg( unreadable): sent through as a placeholder word and put
@@ -444,6 +445,7 @@
   }
   function calcToLatex(text, asciiToLatex) { return piecewiseCases(calcLatex(text, asciiToLatex)); }
   function calcLatex(text, asciiToLatex) {
+    text = String(text).replace(/(?:([\d.)])\s*)?°\s*([CF]\b)?/g, (_, n, u) => `${n ? n + ' ' : ''}deg${u ?? ''}`); // its ASCIIMath parser loses ° (25 °C didn't read back)
     return vectorOps(asciiToLatex(calcToAscii(text)))
       .replace(/zq([gfcbmr])\s*(?=\\left\()/g, (_, c) => `\\operatorname{${UNMANGLE['zq' + c]}}`)
       .replace(/\\lim_\{#\?\\to#\?\}\s*_\{/g, '\\lim_{') // its lim comes with an empty template in front of ours

@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-29
+
+### Fixed
+- °C and °F inside a compound unit (62 °C/W, 10 mV/°C, W/(m²·°C), ppm/°C) were read as an absolute temperature, giving
+  wrong answers with no warning: 62 °C/W became 335.15 K/W. They are now temperature differences, so 5 W × 62 °C/W = 310 K.
+  They also work as targets (1 K/W to °C/W). A temperature on its own, like 25 °C, still converts as before. This applies
+  in every mode, in saved variables and in Physics fields.
+- `mil` was read as an angle. It is now a thousandth of an inch: 10 mil = 0.254 mm.
+- Text with a degree sign (25 °C, 30°) can now be switched to the Equation view.
+
 ## [0.2.7] - 2026-12-29
 
 ### Added
